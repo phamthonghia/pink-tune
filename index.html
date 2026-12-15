@@ -1,1838 +1,2588 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="vi" class="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ghi Âm &amp; Đếm Lần May Trực Tiếp</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f43f5e" />
+  <title>PinkTune – Smart Lyric Learning</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/pinyin-pro@3.19.7/dist/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
           },
           colors: {
-            obsidian: '#090b10',
-            surface: '#11151f',
-            surfaceElev: '#181e2c',
+            pinktune: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              200: '#fecdd3',
+              400: '#fb7185',
+              500: '#f43f5e',
+              600: '#e11d48'
+            }
           }
         }
       }
     };
   </script>
   <style>
-    /* Thanh cuộn tinh tế */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    * {
+      -webkit-tap-highlight-color: transparent;
     }
-    ::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.4);
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .progress-track {
+      position: relative;
+      height: 12px;
       border-radius: 9999px;
+      touch-action: none;
+      user-select: none;
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.28);
+    .ab-marker {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 22px;
+      height: 22px;
       border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      z-index: 12;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.45);
-    }
-
-    /* Thanh trượt tùy chỉnh */
-    input[type="range"].range-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 6px;
-      border-radius: 9999px;
-      background: rgba(148, 163, 184, 0.25);
-      cursor: pointer;
-    }
-    input[type="range"].range-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: #ffffff;
-      border: 2px solid #f43f5e;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-      cursor: pointer;
-    }
-    input[type="range"].range-slider::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      border-radius: 9999px;
-      background: #ffffff;
-      border: 2px solid #f43f5e;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-      cursor: pointer;
+    .ab-marker:active {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) scale(1.12);
     }
   </style>
 </head>
-<body class="bg-obsidian text-slate-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-rose-500/30">
-  <div class="w-full max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
-    <!-- Đầu trang & Chọn micro -->
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
-      <div>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surfaceElev border border-white/10 text-xs font-medium text-slate-300 mb-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>Ghi âm trực tiếp &amp; Đếm nhịp / lần may</span>
+<body class="bg-rose-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
+  <!-- Thanh tiêu đề trên cùng -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-rose-100 dark:border-slate-800">
+    <div class="max-w-xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-500 text-white font-extrabold flex items-center justify-center shadow-sm shrink-0">
+          ♪
         </div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-          Ghi Âm &amp; Đếm Lần May
-        </h1>
-        <p class="text-sm text-slate-400 mt-1">
-          Thu âm trực tiếp, tự động đếm số lần may theo ngưỡng âm thanh và lưu mốc thời gian.
-        </p>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate leading-tight">
+            PinkTune
+          </h1>
+          <p class="text-[11px] text-rose-500 dark:text-rose-400 font-semibold truncate leading-tight">
+            Smart Lyric Learning
+          </p>
+        </div>
       </div>
 
-      <!-- Khu vực chọn & quét micro -->
-      <div class="w-full md:w-80 shrink-0">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <label for="micSelect" class="text-xs font-medium text-slate-300">Thiết bị micro</label>
-          <button
-            id="scanMicBtn"
-            type="button"
-            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 transition cursor-pointer"
-          >
-            Quét micro
-          </button>
-        </div>
-        <select
-          id="micSelect"
-          class="w-full bg-surfaceElev text-slate-100 text-sm rounded-xl border border-white/15 focus:border-rose-500 focus:outline-none px-3 py-2.5"
-        >
-          <option value="">Micro mặc định của hệ thống</option>
-        </select>
-      </div>
-    </header>
-
-    <!-- Hộp thông báo / hướng dẫn khi gặp lỗi quyền hoặc trình duyệt -->
-    <div id="noticeBox" class="hidden mb-5 rounded-2xl border p-4 bg-amber-500/10 border-amber-400/30 text-amber-100">
-      <div class="flex items-start justify-between gap-3">
-        <div class="text-sm leading-relaxed">
-          <p id="noticeTitle" class="font-semibold"></p>
-          <p id="noticeDesc" class="text-slate-200/90 mt-0.5"></p>
-        </div>
+      <div class="flex items-center gap-1.5 shrink-0">
         <button
-          id="closeNoticeBtn"
+          id="headerPinyinBtn"
           type="button"
-          class="px-2.5 py-1 rounded-lg text-xs bg-white/10 hover:bg-white/20 text-white shrink-0 cursor-pointer"
+          class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/80 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-200 text-xs font-extrabold border border-rose-200/80 dark:border-rose-800 transition"
+          title="Chuyển / bật chế độ Pinyin"
         >
-          Đóng
+          文A Pinyin
+        </button>
+
+        <span
+          id="headerAbBadge"
+          class="hidden sm:inline-flex items-center px-2 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold"
+        >
+          A-B OFF
+        </span>
+
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-sm font-bold transition"
+          title="Đổi chế độ sáng / tối"
+        >
+          <span id="themeIcon">🌙</span>
         </button>
       </div>
     </div>
+  </header>
 
-    <!-- Khối ghi âm & sóng âm -->
-    <section class="bg-surface border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surfaceElev border border-white/10">
-          <span id="recDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-          <span id="recStatusText" class="text-xs sm:text-sm font-medium text-slate-300">Sẵn sàng</span>
-        </div>
+  <!-- Input ẩn chọn tệp nhạc (.mp3, .m4a, .wav, .ogg, .aac, ...) -->
+  <input
+    id="audioFileInput"
+    type="file"
+    accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.opus"
+    class="hidden"
+  />
 
-        <div id="timerText" class="font-mono text-2xl sm:text-3xl font-bold text-white tabular-nums">
-          00:00.00
-        </div>
-      </div>
+  <!-- Input ẩn chọn tệp lời .lrc / .txt -->
+  <input
+    id="lrcFileInput"
+    type="file"
+    accept=".lrc,.txt,text/plain"
+    class="hidden"
+  />
 
-      <!-- Canvas sóng âm trực tiếp -->
-      <div class="rounded-2xl bg-obsidian border border-white/10 overflow-hidden mb-4">
-        <div class="w-full h-40 sm:h-48 relative">
-          <canvas id="waveCanvas" class="w-full h-full block"></canvas>
-        </div>
-
-        <!-- Thanh mức âm thanh -->
-        <div class="px-4 py-2.5 bg-surfaceElev/80 border-t border-white/10 flex items-center gap-3">
-          <span class="text-xs font-mono text-slate-400 shrink-0">Mức âm</span>
-          <div class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden">
-            <div
-              id="levelBar"
-              class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-[width] duration-75"
-            ></div>
-          </div>
-          <span id="levelText" class="text-xs font-mono text-slate-300 w-10 text-right tabular-nums">0%</span>
-        </div>
-      </div>
-
-      <!-- Các nút điều khiển ghi âm -->
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <button
-          id="btnRecord"
-          type="button"
-          class="w-full sm:w-auto min-w-[160px] px-5 py-3 rounded-2xl font-semibold text-white bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Ghi âm
-        </button>
-
-        <button
-          id="btnPause"
-          type="button"
-          disabled
-          class="w-full sm:w-auto min-w-[150px] px-5 py-3 rounded-2xl font-semibold text-slate-100 bg-surfaceElev hover:bg-slate-700 active:scale-[0.98] border border-white/15 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-        >
-          Tạm dừng
-        </button>
-
-        <button
-          id="btnStop"
-          type="button"
-          disabled
-          class="w-full sm:w-auto min-w-[150px] px-5 py-3 rounded-2xl font-semibold text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-[0.98] border border-emerald-400/30 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-        >
-          Dừng &amp; Lưu
-        </button>
-
-        <button
-          id="btnMonitorMic"
-          type="button"
-          class="w-full sm:w-auto px-4 py-3 rounded-2xl font-medium text-xs sm:text-sm text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 transition cursor-pointer"
-        >
-          Nghe thử mic: Tắt
-        </button>
-      </div>
-    </section>
-
-    <!-- Khối tự động đếm số lần may & mốc thời gian -->
-    <section class="bg-surface border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 class="text-lg font-semibold text-white">Đếm số lần may &amp; mốc thời gian</h2>
-        <button
-          id="btnCalibrate"
-          type="button"
-          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Đo ồn nền (3s)
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-        <!-- Bộ đếm lớn + nút +1 / -1 / Đặt lại -->
-        <div class="md:col-span-5 bg-obsidian/80 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-mono uppercase text-slate-400">Số lần may</p>
-            <p id="stitchCountText" class="font-mono text-4xl font-bold text-emerald-300 tabular-nums mt-1">0</p>
-            <p id="detectorHint" class="text-xs text-slate-400 mt-1">Chờ âm thanh vượt ngưỡng</p>
-          </div>
-
-          <div class="flex flex-col gap-2 shrink-0">
-            <div class="flex items-center gap-1.5">
-              <button
-                id="btnMinusStitch"
-                type="button"
-                class="w-10 h-10 rounded-xl bg-surfaceElev hover:bg-slate-700 border border-white/15 font-bold text-slate-200 cursor-pointer"
-                aria-label="Giảm 1 lần may"
-              >
-                -1
-              </button>
-              <button
-                id="btnPlusStitch"
-                type="button"
-                class="w-10 h-10 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 font-bold text-emerald-300 cursor-pointer"
-                aria-label="Tăng 1 lần may"
-              >
-                +1
-              </button>
+  <!-- Nội dung chính -->
+  <main class="max-w-xl mx-auto px-3.5 pt-3.5 space-y-4">
+    <!-- ==================== TAB 1: TRÌNH PHÁT & LẶP A–B ==================== -->
+    <section id="tab-player" class="tab-panel space-y-3.5">
+      <!-- Thẻ thông tin bài hát & nút thao tác nhanh trên trang đầu -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-rose-100 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-100 to-pink-200 dark:from-rose-950 dark:to-pink-900/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center shrink-0">
+              <span class="w-3.5 h-3.5 rounded-full bg-rose-500 animate-pulse"></span>
             </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="trackSourceBadge" class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-extrabold uppercase">
+                  BÀI MẪU
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                  Lặp: <strong id="loopCountDisplay">0</strong> lần
+                </span>
+              </div>
+              <h2 id="playerTitle" class="text-base font-extrabold text-slate-900 dark:text-white truncate mt-1">
+                月亮代表我的心 (Yuè liàng dài biǎo wǒ de xīn)
+              </h2>
+              <p id="playerArtist" class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                Đặng Lệ Quân (Teresa Teng)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hàng nút tải tệp nhạc, chọn bài hát, tìm / dán lời ngay ở trang đầu -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="loadAudioFrontBtn"
+            type="button"
+            class="py-2.5 px-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5 transition"
+          >
+            <span>📁</span>
+            <span class="truncate">Tải tệp nhạc</span>
+          </button>
+
+          <button
+            id="pickSongFrontBtn"
+            type="button"
+            class="py-2.5 px-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+          >
+            <span>🎶</span>
+            <span class="truncate">Chọn bài hát</span>
+          </button>
+
+          <button
+            id="findOrPasteFrontBtn"
+            type="button"
+            class="py-2.5 px-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+          >
+            <span>✍️</span>
+            <span class="truncate">Tìm / Dán lời</span>
+          </button>
+        </div>
+
+        <!-- Khung lời đồng bộ trực tiếp trên trang đầu -->
+        <div class="rounded-2xl bg-rose-50/70 dark:bg-slate-800/70 border border-rose-100 dark:border-slate-700/80 p-3 space-y-1">
+          <div id="spotlightCurrentLine" class="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 leading-snug">
+            ♪ Yuè liàng dài biǎo wǒ de xīn (月亮代表我的心)
+          </div>
+          <div id="spotlightTranslationLine" class="text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-400 leading-snug">
+            Ánh trăng thay lời trái tim tôi
+          </div>
+        </div>
+      </div>
+
+      <!-- Khung điều khiển phát nhạc & thanh tiến trình có chốt kéo A/B -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-rose-100 dark:border-slate-800 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
+          <span id="currentTimeText" class="tabular-nums">00:00.0</span>
+          <span id="abStatusInline" class="text-rose-500 dark:text-rose-400 font-extrabold">
+            Lặp A–B: Tắt
+          </span>
+          <span id="durationTimeText" class="tabular-nums">03:20.0</span>
+        </div>
+
+        <!-- Thanh tiến trình + vùng lặp A-B + chốt kéo A và B -->
+        <div id="progressTrack" class="progress-track bg-slate-200 dark:bg-slate-700 w-full cursor-pointer">
+          <div id="progressFill" class="h-full rounded-l-full bg-rose-500 w-0 pointer-events-none"></div>
+          <div id="abRegionHighlight" class="hidden absolute top-0 bottom-0 bg-amber-400/35 border-y border-amber-500/70 pointer-events-none"></div>
+          <div id="markerA" class="hidden ab-marker bg-emerald-500 text-white" title="Kéo chốt điểm A">A</div>
+          <div id="markerB" class="hidden ab-marker bg-amber-500 text-white" title="Kéo chốt điểm B">B</div>
+        </div>
+
+        <!-- Các nút tua & phát/tạm dừng -->
+        <div class="flex items-center justify-between gap-1 pt-1">
+          <button
+            id="restartFromStartPlayerBtn"
+            type="button"
+            class="px-2.5 py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/70 dark:hover:bg-sky-900 border border-sky-200 dark:border-sky-800 text-xs font-extrabold text-sky-700 dark:text-sky-300 transition"
+            title="Quay lại từ đầu (00:00.0 & câu 1)"
+          >
+            ⟲ Từ đầu
+          </button>
+
+          <button
+            id="rewind2sBtn"
+            type="button"
+            class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-extrabold text-slate-700 dark:text-slate-200 transition"
+          >
+            ↺ -2s
+          </button>
+
+          <button
+            id="prevSentenceBtn"
+            type="button"
+            class="w-10 h-10 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 font-extrabold flex items-center justify-center transition"
+            title="Câu / đoạn trước"
+          >
+            ⏮
+          </button>
+
+          <button
+            id="playPauseBtn"
+            type="button"
+            class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xl font-extrabold shadow-md shadow-rose-500/25 flex items-center justify-center transition active:scale-95"
+            title="Phát / Tạm dừng"
+          >
+            <span id="playPauseIcon">▶</span>
+          </button>
+
+          <button
+            id="nextSentenceBtn"
+            type="button"
+            class="w-10 h-10 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 font-extrabold flex items-center justify-center transition"
+            title="Câu / đoạn tiếp"
+          >
+            ⏭
+          </button>
+
+          <button
+            id="forward2sBtn"
+            type="button"
+            class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-extrabold text-slate-700 dark:text-slate-200 transition"
+          >
+            +2s ↻
+          </button>
+        </div>
+
+        <!-- Âm lượng -->
+        <div class="flex items-center gap-3 pt-1 border-t border-rose-50 dark:border-slate-800">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">🔊 Âm lượng</span>
+          <input
+            id="volumeSlider"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0.9"
+            class="w-full accent-rose-500 cursor-pointer"
+          />
+          <span id="volumeLabel" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 w-10 text-right tabular-nums">90%</span>
+        </div>
+      </div>
+
+      <!-- ==================== HỆ THỐNG LẶP A–B (ƯU TIÊN CAO NHẤT) ==================== -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border-2 border-rose-200/90 dark:border-rose-900/70 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span>🔁</span>
+              <span>Lặp đoạn A–B thông minh</span>
+            </h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Khi chạm mốc B sẽ quay lại đúng mốc A và đồng bộ lời hát
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
             <button
-              id="btnResetStitch"
+              id="exportSegmentMp3Btn"
               type="button"
-              class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/15 text-xs font-medium text-slate-300 hover:text-rose-300 border border-white/10 cursor-pointer"
+              class="px-2.5 py-1.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold border border-emerald-200 dark:border-emerald-800 transition"
+              title="Cắt đoạn từ A đến B và tải về máy dạng tệp MP3"
             >
-              Đặt lại 0
+              ⬇️ Xuất MP3
+            </button>
+            <button
+              id="saveSegmentBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 text-xs font-extrabold border border-rose-200 dark:border-rose-800 transition"
+            >
+              ＋ Lưu đoạn
             </button>
           </div>
         </div>
 
-        <!-- Thanh trượt ngưỡng & thời gian nghỉ -->
-        <div class="md:col-span-7 space-y-4">
-          <div>
-            <div class="flex justify-between text-xs mb-1.5">
-              <label for="thresholdRange" class="font-medium text-slate-300">Ngưỡng kích hoạt âm thanh</label>
-              <span id="thresholdLabel" class="font-mono font-semibold text-amber-300">35%</span>
-            </div>
-            <input
-              id="thresholdRange"
-              type="range"
-              min="5"
-              max="95"
-              step="1"
-              value="35"
-              class="range-slider w-full"
-            />
-          </div>
-
-          <div>
-            <div class="flex justify-between text-xs mb-1.5">
-              <label for="cooldownRange" class="font-medium text-slate-300">Thời gian nghỉ / chu kỳ chờ đếm tiếp</label>
-              <span id="cooldownLabel" class="font-mono font-semibold text-emerald-300">4.00s</span>
-            </div>
-            <input
-              id="cooldownRange"
-              type="range"
-              min="0.2"
-              max="10.0"
-              step="0.1"
-              value="4.0"
-              class="range-slider w-full"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- Danh sách mốc thời gian trong lượt đang ghi -->
-      <div class="mt-4 pt-3 border-t border-white/10">
-        <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
-          <span>Mốc thời gian lượt hiện tại (<span id="liveMarkerCount" class="font-mono text-emerald-300">0</span>)</span>
-          <span id="noiseInfoText" class="font-mono">Ồn nền: --</span>
-        </div>
-        <div
-          id="liveMarkerList"
-          class="max-h-36 overflow-y-auto rounded-xl bg-obsidian/70 border border-white/10 p-2.5 text-xs font-mono text-slate-400"
-        >
-          Chưa có mốc thời gian nào.
-        </div>
-      </div>
-
-      <!-- Mục Add file ghi âm mẫu để thử nghiệm và đo ngưỡng -->
-      <div class="mt-5 pt-4 border-t border-white/10">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h3 class="text-sm font-semibold text-white">Thử nghiệm trên file ghi âm mẫu (Add file)</h3>
-            <p class="text-xs text-slate-400 mt-0.5">
-              Chọn file tiếng máy may (MP3, WAV, M4A, WEBM...) để xem biên độ, gợi ý ngưỡng và chạy thử đếm lần may.
-            </p>
-          </div>
-          <label
-            for="sampleFileInput"
-            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/30 transition cursor-pointer"
+        <!-- Nút Đặt A, Đặt B, Lặp A–B và Xóa -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button
+            id="setABtn"
+            type="button"
+            class="p-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-center transition"
           >
-            + Chọn file âm thanh
-          </label>
+            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">Đặt A</div>
+            <div id="pointADisplay" class="text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums mt-0.5">--:--.-</div>
+          </button>
+
+          <button
+            id="setBBtn"
+            type="button"
+            class="p-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-center transition"
+          >
+            <div class="text-xs font-extrabold text-amber-700 dark:text-amber-300">Đặt B</div>
+            <div id="pointBDisplay" class="text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums mt-0.5">--:--.-</div>
+          </button>
+
+          <button
+            id="toggleAbBtn"
+            type="button"
+            class="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-center transition"
+          >
+            <div class="text-xs font-extrabold text-slate-800 dark:text-white">Lặp A–B</div>
+            <div id="toggleAbState" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">ĐANG TẮT</div>
+          </button>
+
+          <button
+            id="clearAbBtn"
+            type="button"
+            class="p-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-center transition"
+          >
+            <div class="text-xs font-extrabold text-rose-600 dark:text-rose-400">Xóa A–B</div>
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Đặt lại</div>
+          </button>
+        </div>
+
+        <!-- Chỉnh tinh điểm A và B (-0.2s / +0.2s) -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
+            <span class="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">Chỉnh A</span>
+            <div class="flex items-center gap-1">
+              <button id="nudgeAMinusBtn" type="button" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-[11px] font-extrabold border border-slate-200 dark:border-slate-600">-0.2s</button>
+              <button id="nudgeAPlusBtn" type="button" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-[11px] font-extrabold border border-slate-200 dark:border-slate-600">+0.2s</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
+            <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">Chỉnh B</span>
+            <div class="flex items-center gap-1">
+              <button id="nudgeBMinusBtn" type="button" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-[11px] font-extrabold border border-slate-200 dark:border-slate-600">-0.2s</button>
+              <button id="nudgeBPlusBtn" type="button" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-[11px] font-extrabold border border-slate-200 dark:border-slate-600">+0.2s</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danh sách các đoạn A-B đã lưu -->
+        <div id="savedSegmentsContainer" class="flex flex-wrap gap-1.5">
+          <!-- Render động bằng JS -->
+        </div>
+      </div>
+
+      <!-- Tốc độ luyện hát -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-rose-100 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🎚️ Tốc độ luyện hát</span>
+          <span id="speedValueBadge" class="px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-xs font-extrabold">1.0x</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button type="button" data-speed="0.6" class="speed-btn py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold transition">0.6x</button>
+          <button type="button" data-speed="0.75" class="speed-btn py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold transition">0.75x</button>
+          <button type="button" data-speed="0.9" class="speed-btn py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold transition">0.9x</button>
+          <button type="button" data-speed="1" class="speed-btn py-2 rounded-2xl bg-rose-500 text-white text-xs font-extrabold transition">1.0x</button>
+          <button type="button" data-speed="1.15" class="speed-btn py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold transition">1.15x</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LỜI & LUYỆN HÁT ==================== -->
+    <section id="tab-lyrics" class="tab-panel hidden space-y-3.5">
+      <!-- Thanh phát thu gọn ngay trong tab Lời -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-3.5 border border-rose-100 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="miniTrackTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+              月亮代表我的心
+            </div>
+            <div id="miniTrackTime" class="text-[11px] font-bold text-rose-500 tabular-nums">
+              00:00.0 / 03:15.0
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="miniPickSongBtn"
+              type="button"
+              class="px-2.5 py-2 rounded-2xl bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-slate-700 text-xs font-extrabold"
+            >
+              🎶 Chọn bài
+            </button>
+            <button
+              id="miniPlayBtn"
+              type="button"
+              class="w-10 h-10 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-extrabold flex items-center justify-center shadow-sm"
+            >
+              <span id="miniPlayIcon">▶</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hàng công cụ lời: Dịch Pinyin, chế độ hiển thị, chỉnh lệch lời, Tìm / Sửa lời -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-rose-50 dark:border-slate-800">
+          <button
+            id="tapAdvanceModeBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-xs font-extrabold border border-emerald-200 dark:border-emerald-800"
+          >
+            <span id="tapAdvanceLabel">Giữ im + Nhấp sang câu: BẬT</span>
+          </button>
+
+          <button
+            id="undoTapAdvanceBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 text-xs font-extrabold border border-amber-200 dark:border-amber-800 transition"
+            title="Hoàn tác lần nhấp chuyển câu gần nhất hoặc quay lại câu đầu"
+          >
+            ↩ Làm lại
+          </button>
+
+          <button
+            id="restartFromStartBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 dark:bg-sky-950/80 text-sky-800 dark:text-sky-200 text-xs font-extrabold border border-sky-200 dark:border-sky-800 transition"
+            title="Đưa nhạc và lời quay lại từ câu đầu tiên (00:00.0)"
+          >
+            ⟲ Từ đầu
+          </button>
+
+          <button
+            id="finishTapSyncBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-xs transition"
+            title="Lưu mốc nhịp vừa bấm, bật chạy lời theo nhạc và quay về màn hình chính"
+          >
+            ✓ Hoàn tất &amp; Chạy theo nhạc
+          </button>
+
+          <button
+            id="translatePinyinTabBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-xs font-extrabold"
+          >
+            文A Dịch Pinyin
+          </button>
+
+          <button
+            id="displayModeBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold"
+          >
+            Hiển thị: <span id="displayModeLabel">Pinyin + Hán</span>
+          </button>
+
+          <button
+            id="singleLineModeBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold"
+          >
+            <span id="singleLineLabel">Danh sách</span>
+          </button>
+
+          <button
+            id="editOrSearchLyricsBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold border border-amber-200 dark:border-amber-800"
+          >
+            Tìm / Sửa lời
+          </button>
+        </div>
+
+        <!-- Chỉnh độ lệch lời (-0.1s / +0.1s) -->
+        <div class="flex items-center justify-between text-xs pt-0.5">
+          <span class="font-bold text-slate-500 dark:text-slate-400">
+            Độ lệch lời: <strong id="offsetDisplay" class="text-rose-600 dark:text-rose-400 tabular-nums">0.0s</strong>
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="offsetMinusBtn" type="button" class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-extrabold">-0.1s</button>
+            <button id="offsetResetBtn" type="button" class="px-2 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-[11px]">0.0s</button>
+            <button id="offsetPlusBtn" type="button" class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-extrabold">+0.1s</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Danh sách câu lời hát đồng bộ theo thời gian -->
+      <div id="lyricsContainer" class="bg-white dark:bg-slate-900 rounded-3xl p-3.5 border border-rose-100 dark:border-slate-800 shadow-sm space-y-2 max-h-[62vh] overflow-y-auto no-scrollbar">
+        <!-- Render động bằng JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: THƯ VIỆN & LRC ==================== -->
+    <section id="tab-library" class="tab-panel hidden space-y-3.5">
+      <!-- Nạp tệp nhạc & tệp LRC + Nạp thêm bài mẫu -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-rose-100 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">📚 Thư viện &amp; Đồng bộ lời LRC</h2>
+          <button
+            id="loadMoreSamplesBtn"
+            type="button"
+            class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-extrabold border border-rose-200 dark:border-rose-800"
+          >
+            ＋ Nạp thêm bài mẫu
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="loadAudioLibBtn"
+            type="button"
+            class="py-2.5 px-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <span>🎵</span>
+            <span>Tải tệp nhạc</span>
+          </button>
+
+          <button
+            id="loadLrcFileBtn"
+            type="button"
+            class="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5"
+          >
+            <span>📄</span>
+            <span>Nạp tệp .LRC</span>
+          </button>
+        </div>
+
+        <!-- Ô nhập tên bài hát & ca sĩ để tìm lời đa nguồn -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <input
-            id="sampleFileInput"
-            type="file"
-            accept="audio/*"
-            class="hidden"
+            id="searchTitleInput"
+            type="text"
+            placeholder="Tên bài hát (vd: 月亮代表我的心)"
+            class="px-3 py-2 rounded-2xl bg-rose-50/50 dark:bg-slate-800 border border-rose-200 dark:border-slate-700 text-xs font-semibold outline-none focus:border-rose-400"
+          />
+          <input
+            id="searchArtistInput"
+            type="text"
+            placeholder="Ca sĩ / Nghệ sĩ (tùy chọn)"
+            class="px-3 py-2 rounded-2xl bg-rose-50/50 dark:bg-slate-800 border border-rose-200 dark:border-slate-700 text-xs font-semibold outline-none focus:border-rose-400"
           />
         </div>
 
-        <div id="samplePanel" class="hidden space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono bg-obsidian/70 border border-white/10 rounded-xl px-3 py-2">
-            <span id="sampleFileName" class="text-amber-200 truncate">Chưa chọn file</span>
-            <span id="sampleStatsText" class="text-slate-400">TB: -- · Đỉnh: --</span>
-          </div>
+        <!-- Hàng nút tìm lời & xử lý Pinyin / căn nhịp -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button
+            id="aiSearchLyricsBtn"
+            type="button"
+            class="py-2 px-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-sm"
+          >
+            🔎 AI Tìm Lời Chuẩn
+          </button>
 
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                id="btnRecordSample"
-                type="button"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 transition cursor-pointer"
-              >
-                Ghi âm mẫu trực tiếp
-              </button>
-              <button
-                id="btnSuggestFromSample"
-                type="button"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition cursor-pointer"
-              >
-                Gợi ý ngưỡng từ file
-              </button>
-              <button
-                id="btnLearnTemplateFromSample"
-                type="button"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border border-violet-400/30 transition cursor-pointer"
-              >
-                Học mẫu 1 lần may &amp; tần suất
-              </button>
-              <button
-                id="btnTestCountSample"
-                type="button"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition cursor-pointer"
-              >
-                Chạy thử đếm file
-              </button>
-              <button
-                id="btnClearSample"
-                type="button"
-                class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-rose-500/15 text-slate-300 hover:text-rose-200 border border-white/10 transition cursor-pointer"
-              >
-                Bỏ file
-              </button>
-            </div>
-          </div>
+          <button
+            id="convertPinyinLibBtn"
+            type="button"
+            class="py-2 px-2.5 rounded-2xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-xs font-extrabold"
+          >
+            文A Chuyển Pinyin
+          </button>
 
-          <!-- Trình phát nhanh file mẫu -->
-          <audio id="sampleAudioPlayer" controls class="w-full h-10 rounded-xl"></audio>
+          <button
+            id="aiSyncLrcBtn"
+            type="button"
+            class="py-2 px-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-xs font-extrabold"
+          >
+            ⏱️ AI Căn Nhịp LRC
+          </button>
 
-          <!-- Canvas xem trước biên độ và các đỉnh đếm được trên file mẫu -->
-          <div class="rounded-xl bg-obsidian border border-white/10 overflow-hidden">
-            <canvas id="sampleCanvas" class="w-full h-28 block"></canvas>
-          </div>
+          <button
+            id="saveSongBtn"
+            type="button"
+            class="py-2 px-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow-sm"
+          >
+            💾 Lưu bài hát
+          </button>
+        </div>
 
-          <!-- Kết quả chạy thử đếm trên file mẫu -->
-          <div id="sampleResultBox" class="text-xs font-mono text-slate-300 bg-surfaceElev/60 border border-white/10 rounded-xl p-3">
-            Nhấn <strong class="text-emerald-300">Chạy thử đếm file</strong> để kiểm tra số lần may phát hiện được với ngưỡng và thời gian nghỉ hiện tại.
+        <!-- Trình soạn thảo / dán lời LRC -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <span>Nội dung lời / LRC (hỗ trợ [mm:ss.xx] hoặc lời thô chữ Hán / Pinyin)</span>
+            <button id="clearLyricsEditorBtn" type="button" class="text-rose-500 hover:underline">Xóa lời</button>
           </div>
+          <textarea
+            id="lyricsEditor"
+            rows="6"
+            placeholder="Dán lời bài hát hoặc LRC vào đây..."
+            class="w-full p-3 rounded-2xl bg-rose-50/40 dark:bg-slate-800/80 border border-rose-200 dark:border-slate-700 text-xs leading-relaxed outline-none focus:border-rose-400"
+          ></textarea>
+        </div>
+      </div>
 
-          <!-- Thông tin mẫu 1 lần may & tần suất chuẩn đã học -->
-          <div id="templateSummaryBox" class="hidden text-xs font-mono text-violet-200 bg-violet-500/10 border border-violet-400/25 rounded-xl p-3">
-            Chưa học mẫu chuẩn nào.
-          </div>
+      <!-- Danh sách bài hát đã lưu & bài mẫu -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-rose-100 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Danh sách bài hát</h3>
+          <span id="songCountBadge" class="text-xs font-bold text-rose-500">0 bài</span>
+        </div>
+        <div id="songListContainer" class="space-y-2">
+          <!-- Render động bằng JS -->
         </div>
       </div>
     </section>
+  </main>
 
-    <!-- Danh sách bản ghi âm trong phiên -->
-    <section>
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2">
-          <h2 class="text-lg font-semibold text-white">Bản ghi trong phiên</h2>
-          <span id="recCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-surfaceElev text-slate-300 border border-white/10">
-            0
-          </span>
+  <!-- ==================== MODAL TÌM LỜI ĐA NGUỒN, GOOGLE/YOUTUBE & DÁN LỜI NHANH ==================== -->
+  <div id="searchResultsModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-rose-100 dark:border-slate-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-rose-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+            🔎 Kết quả tìm lời &amp; Dán lời nhanh
+          </h3>
+          <p id="searchModalQueryText" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            Đang tìm kiếm...
+          </p>
         </div>
         <button
-          id="btnClearAll"
+          id="closeSearchModalBtn"
           type="button"
-          class="hidden text-xs font-medium text-rose-300 hover:text-rose-200 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 cursor-pointer"
+          class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center"
         >
-          Xóa tất cả
+          ✕
         </button>
       </div>
 
-      <div id="emptyRecBox" class="bg-surface/60 border border-dashed border-white/15 rounded-3xl p-8 text-center text-sm text-slate-400">
-        Chưa có bản ghi nào. Nhấn <strong>Dừng &amp; Lưu</strong> sau khi ghi âm để lưu bản ghi và danh sách mốc thời gian.
-      </div>
+      <div class="p-4 space-y-3.5 overflow-y-auto no-scrollbar">
+        <!-- Nút mở nhanh Google & YouTube -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="openGoogleSearchBtn"
+            type="button"
+            class="py-2 px-3 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-extrabold flex items-center justify-center gap-1.5"
+          >
+            <span>🌐</span>
+            <span>Tìm lời trên Google</span>
+          </button>
 
-      <div id="recList" class="space-y-3"></div>
-    </section>
+          <button
+            id="openYoutubeSearchBtn"
+            type="button"
+            class="py-2 px-3 rounded-2xl bg-red-50 hover:bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 text-xs font-extrabold flex items-center justify-center gap-1.5"
+          >
+            <span>▶️</span>
+            <span>Mở YouTube</span>
+          </button>
+        </div>
+
+        <!-- Danh sách kết quả tra cứu đa nguồn -->
+        <div id="searchResultsList" class="space-y-2">
+          <!-- Render động bằng JS -->
+        </div>
+
+        <!-- Khung dán lời nhanh từ Google / YouTube & tự chuyển Pinyin + căn nhịp -->
+        <div class="rounded-2xl bg-rose-50/70 dark:bg-slate-800/70 border border-rose-200/80 dark:border-slate-700 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="quickPasteLyricInput" class="text-xs font-extrabold text-rose-800 dark:text-rose-200">
+              📋 Dán lời nhanh (từ Google / YouTube)
+            </label>
+            <button
+              id="quickPasteFromClipboardBtn"
+              type="button"
+              class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 border border-rose-200 dark:border-slate-600"
+            >
+              Dán bộ nhớ tạm
+            </button>
+          </div>
+          <textarea
+            id="quickPasteLyricInput"
+            rows="4"
+            placeholder="Sao chép lời bài hát trên Google hoặc mô tả YouTube rồi dán vào đây..."
+            class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-slate-700 text-xs leading-relaxed outline-none focus:border-rose-400"
+          ></textarea>
+          <button
+            id="applyQuickPasteSyncBtn"
+            type="button"
+            class="w-full py-2.5 px-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-sm transition"
+          >
+            ✨ Áp dụng lời đã dán &amp; Tự căn nhịp
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
+  <!-- Thanh thông báo nổi (Toast) -->
+  <div
+    id="toastBox"
+    class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 dark:bg-rose-600 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 max-w-[90vw] truncate"
+  >
+    Thông báo
+  </div>
+
+  <!-- Thanh điều hướng 3 tab rõ ràng ở cuối màn hình -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-rose-100 dark:border-slate-800">
+    <div class="max-w-xl mx-auto grid grid-cols-3">
+      <button
+        type="button"
+        data-tab="player"
+        class="nav-tab-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-rose-600 dark:text-rose-400 font-extrabold border-t-2 border-rose-500 transition"
+      >
+        <span class="text-base leading-none">🎛️</span>
+        <span class="text-[11px] leading-tight truncate max-w-full">Trình phát &amp; A-B</span>
+      </button>
+
+      <button
+        type="button"
+        data-tab="lyrics"
+        class="nav-tab-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 font-bold border-t-2 border-transparent transition"
+      >
+        <span class="text-base leading-none">🎤</span>
+        <span class="text-[11px] leading-tight truncate max-w-full">Lời &amp; Luyện hát</span>
+      </button>
+
+      <button
+        type="button"
+        data-tab="library"
+        class="nav-tab-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 font-bold border-t-2 border-transparent transition"
+      >
+        <span class="text-base leading-none">📚</span>
+        <span class="text-[11px] leading-tight truncate max-w-full">Thư viện &amp; LRC</span>
+      </button>
+    </div>
+  </nav>
+
   <script>
-    (function () {
-      'use strict';
+    /**
+     * =========================================================================
+     * PINYTUNE - BỘ CHUYỂN ĐỔI PINYIN (pinyin-pro + FALLBACK AN TOÀN)
+     * =========================================================================
+     */
+    const PinyinEngine = (() => {
+      const CJK_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
-      // --- Các phần tử DOM ---
-      const micSelect = document.getElementById('micSelect');
-      const scanMicBtn = document.getElementById('scanMicBtn');
-      const noticeBox = document.getElementById('noticeBox');
-      const noticeTitle = document.getElementById('noticeTitle');
-      const noticeDesc = document.getElementById('noticeDesc');
-      const closeNoticeBtn = document.getElementById('closeNoticeBtn');
+      // Bảng fallback phổ biến khi CDN chưa kịp tải hoặc gặp môi trường ngoại tuyến
+      const FALLBACK_MAP = {
+        '月': 'yuè', '亮': 'liàng', '代': 'dài', '表': 'biǎo', '我': 'wǒ', '的': 'de', '心': 'xīn',
+        '你': 'nǐ', '问': 'wèn', '爱': 'ài', '有': 'yǒu', '多': 'duō', '深': 'shēn', '几': 'jǐ',
+        '分': 'fēn', '情': 'qíng', '也': 'yě', '真': 'zhēn', '不': 'bù', '变': 'biàn', '轻': 'qīng',
+        '轻': 'qīng', '一': 'yī', '个': 'gè', '吻': 'wěn', '已': 'yǐ', '经': 'jīng', '打': 'dǎ',
+        '动': 'dòng', '去': 'qù', '想': 'xiǎng', '看': 'kàn', '在': 'zài', '哪': 'nǎ', '里': 'lǐ',
+        '天': 'tiān', '空': 'kōng', '星': 'xīng', '光': 'guāng', '夜': 'yè', '晚': 'wǎn', '风': 'fēng',
+        '吹': 'chuī', '过': 'guò', '听': 'tīng', '见': 'jiàn', '歌': 'gē', '声': 'shēng', '唱': 'chàng',
+        '出': 'chū', '梦': 'mèng', '里': 'lǐ', '花': 'huā', '开': 'kāi', '春': 'chūn', '暖': 'nuǎn'
+      };
 
-      const recDot = document.getElementById('recDot');
-      const recStatusText = document.getElementById('recStatusText');
-      const timerText = document.getElementById('timerText');
-      const waveCanvas = document.getElementById('waveCanvas');
-      const waveCtx = waveCanvas.getContext('2d');
-      const levelBar = document.getElementById('levelBar');
-      const levelText = document.getElementById('levelText');
-
-      const btnRecord = document.getElementById('btnRecord');
-      const btnPause = document.getElementById('btnPause');
-      const btnStop = document.getElementById('btnStop');
-      const btnMonitorMic = document.getElementById('btnMonitorMic');
-
-      const btnCalibrate = document.getElementById('btnCalibrate');
-      const stitchCountText = document.getElementById('stitchCountText');
-      const detectorHint = document.getElementById('detectorHint');
-      const btnMinusStitch = document.getElementById('btnMinusStitch');
-      const btnPlusStitch = document.getElementById('btnPlusStitch');
-      const btnResetStitch = document.getElementById('btnResetStitch');
-      const thresholdRange = document.getElementById('thresholdRange');
-      const thresholdLabel = document.getElementById('thresholdLabel');
-      const cooldownRange = document.getElementById('cooldownRange');
-      const cooldownLabel = document.getElementById('cooldownLabel');
-      const liveMarkerCount = document.getElementById('liveMarkerCount');
-      const noiseInfoText = document.getElementById('noiseInfoText');
-      const liveMarkerList = document.getElementById('liveMarkerList');
-
-      const recCountBadge = document.getElementById('recCountBadge');
-      const btnClearAll = document.getElementById('btnClearAll');
-      const emptyRecBox = document.getElementById('emptyRecBox');
-      const recList = document.getElementById('recList');
-
-      // --- Các phần tử mục Add file mẫu ---
-      const sampleFileInput = document.getElementById('sampleFileInput');
-      const samplePanel = document.getElementById('samplePanel');
-      const sampleFileName = document.getElementById('sampleFileName');
-      const sampleStatsText = document.getElementById('sampleStatsText');
-      const btnRecordSample = document.getElementById('btnRecordSample');
-      const btnSuggestFromSample = document.getElementById('btnSuggestFromSample');
-      const btnTestCountSample = document.getElementById('btnTestCountSample');
-      const btnClearSample = document.getElementById('btnClearSample');
-      const btnLearnTemplateFromSample = document.getElementById('btnLearnTemplateFromSample');
-      const templateSummaryBox = document.getElementById('templateSummaryBox');
-      const sampleAudioPlayer = document.getElementById('sampleAudioPlayer');
-      const sampleCanvas = document.getElementById('sampleCanvas');
-      const sampleCtx = sampleCanvas.getContext('2d');
-      const sampleResultBox = document.getElementById('sampleResultBox');
-
-      // --- Biến trạng thái ghi âm & đếm lần may ---
-      let state = 'idle'; // 'idle' | 'recording' | 'paused'
-      let thresholdPct = Number(thresholdRange.value) || 35;
-      let cooldownSec = Number(cooldownRange.value) || 4.0;
-      let stitchCount = 0;
-      let activePeakEvent = null;
-      let lastStitchEndMs = -Infinity;
-      let liveMarkers = [];
-
-      let audioCtx = null;
-      let micSource = null;
-      let analyser = null;
-      let monitorGain = null;
-      let isMonitoringMic = false;
-      let freqArr = null;
-      let timeArr = null;
-      let rafId = null;
-
-      let micStream = null;
-      let recorder = null;
-      let chunks = [];
-      let extName = 'webm';
-      let recSeq = 0;
-      let recordings = [];
-      let activeAudio = null;
-      let activePlayBtn = null;
-
-      let timerId = null;
-      let startPerf = 0;
-      let pausedTotalMs = 0;
-      let pauseAtPerf = 0;
-      let elapsedMs = 0;
-
-      let sampleObjectUrl = null;
-      let sampleEnvelope = []; // Mảng biên độ 0..100 theo từng bước thời gian
-      let sampleStepSec = 0.05; // Mỗi bước 50ms
-      let sampleDurationSec = 0;
-      let sampleAvgPct = 0;
-      let samplePeakPct = 0;
-      let lastSampleMarkers = [];
-
-      // Ghi âm trực tiếp làm mẫu
-      let sampleRecorder = null;
-      let sampleStream = null;
-      let sampleChunks = [];
-      let isRecordingSample = false;
-
-      // Mẫu chuẩn 1 lần may & tần suất nhịp học được từ file mẫu (hoặc lượt ghi đầu)
-      // profileShape: mảng chuẩn hóa [0..1] độ dài ~16 điểm mô tả bao biên độ 1 lần may
-      let stitchTemplate = null; // { avgDurationMs, avgPeriodMs, freqHz, avgPeakPct, profileShape, sourceLabel }
-      let liveHistoryWindow = []; // lưu { pct, tMs } trong ~2.5s để so khớp bao biên độ 1 lần may khi ghi trực tiếp
-      let lastCountedAtMs = -Infinity;
-
-      // --- Thông báo ---
-      function showNotice(title, desc) {
-        noticeTitle.textContent = title;
-        noticeDesc.textContent = desc;
-        noticeBox.classList.remove('hidden');
+      function hasChinese(text) {
+        return CJK_REGEX.test(String(text || ''));
       }
 
-      function hideNotice() {
-        noticeBox.classList.add('hidden');
+      function toPinyinLine(text) {
+        const raw = String(text || '').trim();
+        if (!raw) return '';
+        if (!hasChinese(raw)) return raw;
+
+        try {
+          if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
+            return window.pinyinPro.pinyin(raw, { toneType: 'symbol', nonZh: 'consecutive' }).trim();
+          }
+          if (window.pinyin && typeof window.pinyin === 'function') {
+            return window.pinyin(raw).trim();
+          }
+        } catch (_) {}
+
+        return raw
+          .split('')
+          .map(ch => FALLBACK_MAP[ch] || ch)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
       }
 
-      closeNoticeBtn.addEventListener('click', hideNotice);
+      return { hasChinese, toPinyinLine };
+    })();
 
-      // --- Định dạng thời gian ---
-      function fmtMs(ms) {
-        const safe = Math.max(0, Math.floor(ms));
-        const totalSec = Math.floor(safe / 1000);
-        const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
-        const ss = String(totalSec % 60).padStart(2, '0');
-        const cs = String(Math.floor((safe % 1000) / 10)).padStart(2, '0');
-        return `${mm}:${ss}.${cs}`;
+    /**
+     * =========================================================================
+     * PINYTUNE - BỘ DỊCH NGHĨA TIẾNG VIỆT TỰ ĐỘNG CHO LỜI TIẾNG TRUNG
+     * =========================================================================
+     */
+    const VietnameseTranslator = (() => {
+      const PHRASE_MAP = [
+        ['月亮代表我的心', 'Ánh trăng thay lời trái tim tôi'],
+        ['你问我爱你有多深', 'Em hỏi anh yêu em sâu đậm nhường nào'],
+        ['我爱你有几分', 'Anh yêu em được bao nhiêu phần'],
+        ['我的情也真', 'Tình anh cũng chân thành'],
+        ['我的爱也真', 'Yêu thương anh cũng chân thật'],
+        ['甜蜜蜜', 'Ngọt ngào êm ái'],
+        ['你笑得甜蜜蜜', 'Em cười ngọt ngào êm ái'],
+        ['好像花儿开在春风里', 'Tựa như đóa hoa nở trong gió xuân'],
+        ['在哪里', 'Ở nơi đâu'],
+        ['在哪里见过你', 'Đã từng gặp em ở nơi nào'],
+        ['我想看', 'Mình muốn ngắm nhìn'],
+        ['春风里', 'Trong làn gió xuân'],
+        ['轻轻一个吻', 'Nhẹ nhàng một nụ hôn'],
+        ['已经打动', 'Đã chạm đến trái tim']
+      ];
+
+      const WORD_MAP = {
+        '月': 'trăng', '亮': 'sáng', '代': 'thay', '表': 'lời', '我': 'tôi', '的': 'của', '心': 'tim',
+        '你': 'bạn', '问': 'hỏi', '爱': 'yêu', '有': 'có', '多': 'bao nhiêu', '深': 'sâu',
+        '几': 'mấy', '分': 'phần', '情': 'tình', '也': 'cũng', '真': 'thật', '不': 'không',
+        '变': 'đổi', '轻': 'nhẹ', '一': 'một', '个': 'cái', '吻': 'hôn', '已': 'đã', '经': 'rồi',
+        '打': 'chạm', '动': 'rung', '去': 'đi', '想': 'nhớ', '看': 'nhìn', '在': 'ở', '哪': 'đâu',
+        '里': 'trong', '天': 'trời', '空': 'không', '星': 'sao', '光': 'ánh', '夜': 'đêm',
+        '晚': 'tối', '风': 'gió', '吹': 'thổi', '过': 'qua', '听': 'nghe', '见': 'thấy',
+        '歌': 'bài hát', '声': 'tiếng', '唱': 'hát', '出': 'ra', '梦': 'mộng', '花': 'hoa',
+        '开': 'nở', '春': 'xuân', '暖': 'ấm', '笑': 'cười', '好': 'đẹp', '像': 'như'
+      };
+
+      function translateLine(lineObj) {
+        if (!lineObj) return '';
+        if (lineObj.vi && String(lineObj.vi).trim()) {
+          return String(lineObj.vi).trim();
+        }
+        const source = String(lineObj.hanzi || lineObj.raw || '').trim();
+        if (!source) return '';
+
+        // Kiểm tra khớp cụm từ phổ biến trước
+        for (const [zh, vi] of PHRASE_MAP) {
+          if (source.includes(zh)) {
+            if (source.trim() === zh) return vi;
+            return `${vi} (${source.replace(zh, '').trim()})`;
+          }
+        }
+
+        // Nếu không có chữ Hán, giữ nguyên câu gốc để tham khảo
+        if (!PinyinEngine.hasChinese(source)) {
+          return source;
+        }
+
+        // Dịch từng từ/chữ sang tiếng Việt tự nhiên, không thêm tiền tố gợi ý
+        const words = [];
+        for (const ch of source) {
+          const w = WORD_MAP[ch];
+          if (w && words[words.length - 1] !== w) {
+            words.push(w);
+          }
+        }
+        if (words.length > 0) {
+          const joined = words.slice(0, 6).join(' ');
+          return joined.charAt(0).toUpperCase() + joined.slice(1);
+        }
+        return '';
       }
 
-      function fmtSecShort(sec) {
-        if (!Number.isFinite(sec) || sec < 0) return '00:00';
-        const s = Math.floor(sec);
-        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      return { translateLine };
+    })();
+
+    /**
+     * =========================================================================
+     * PINYTUNE - ỨNG DỤNG CHÍNH
+     * =========================================================================
+     */
+    (function PinkTuneApp() {
+      const audioEl = new Audio();
+      audioEl.preload = 'metadata';
+
+      function formatLineByDisplayMode(line) {
+        if (!line) return { primary: '', secondary: '' };
+        const hanzi = (line.hanzi || line.raw || '').trim();
+        const pinyin = (line.pinyin || (PinyinEngine.hasChinese(hanzi) ? PinyinEngine.toPinyinLine(hanzi) : '')).trim();
+
+        if (state.displayMode === 'pinyin') {
+          return { primary: pinyin || hanzi, secondary: '' };
+        }
+        if (state.displayMode === 'hanzi') {
+          return { primary: hanzi || pinyin, secondary: '' };
+        }
+        if (pinyin && hanzi && pinyin.toLowerCase() !== hanzi.toLowerCase()) {
+          return { primary: pinyin, secondary: hanzi };
+        }
+        return { primary: hanzi || pinyin, secondary: '' };
+      }
+
+      function updateSpotlightTranslation(line) {
+        const el = document.getElementById('spotlightTranslationLine');
+        if (!el) return;
+        const viText = VietnameseTranslator.translateLine(line);
+        el.textContent = viText || 'Chưa có bản dịch tiếng Việt cho câu này';
+      }
+
+      function renderLyricsList() {
+        const container = document.getElementById('lyricsContainer');
+        if (!container) return;
+        if (!Array.isArray(state.parsedLyrics) || state.parsedLyrics.length === 0) {
+          container.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Chưa có lời bài hát. Hãy tải tệp .LRC hoặc dán lời ở tab Thư viện.</div>`;
+          return;
+        }
+        const linesToRender = state.singleLineMode
+          ? [state.parsedLyrics[state.activeLineIndex] || state.parsedLyrics[0]].map((item, idx) => ({
+              item,
+              realIdx: state.singleLineMode ? (state.activeLineIndex || 0) : idx
+            }))
+          : state.parsedLyrics.map((item, realIdx) => ({ item, realIdx }));
+
+        container.innerHTML = linesToRender.map(({ item, realIdx }) => {
+          const isActive = realIdx === state.activeLineIndex;
+          const disp = formatLineByDisplayMode(item);
+          const viText = VietnameseTranslator.translateLine(item);
+          return `
+            <button
+              type="button"
+              data-line-idx="${realIdx}"
+              class="lyric-line-btn w-full text-left p-2.5 rounded-2xl border transition ${
+                isActive
+                  ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-600 ring-2 ring-rose-400/40'
+                  : 'bg-slate-50/60 dark:bg-slate-800/50 border-transparent hover:border-rose-200 dark:hover:border-slate-700'
+              }"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  ${isActive ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-extrabold shrink-0">♪ ĐANG HÁT</span>' : ''}
+                  <span class="text-xs sm:text-sm font-extrabold truncate ${isActive ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}">
+                    ${escapeHtml(disp.primary)}
+                  </span>
+                </div>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                  ${escapeHtml(item.timeFormatted || '--:--.-')}
+                </span>
+              </div>
+              ${disp.secondary ? `<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(disp.secondary)}</div>` : ''}
+              ${viText ? `<div class="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">${escapeHtml(viText)}</div>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.lyric-line-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-line-idx'));
+            const lineObj = state.parsedLyrics[idx];
+            if (!lineObj) return;
+
+            const prevTime = audioEl.currentTime || 0;
+            const nextIdx = Math.min(state.parsedLyrics.length - 1, idx + 1);
+            const nextLineObj = state.parsedLyrics[nextIdx] || lineObj;
+
+            state.tapUndoStack.push({
+              prevLineIndex: state.activeLineIndex,
+              prevTime,
+              prevLineObj: { ...lineObj },
+              prevNextLineObj: nextLineObj ? { ...nextLineObj } : null
+            });
+
+            if (state.tapAdvanceAndSave) {
+              const assignedTime = Number(prevTime.toFixed(1));
+              if (nextIdx > idx && nextLineObj) {
+                nextLineObj.time = assignedTime;
+                nextLineObj.timeFormatted = formatTimeShort(assignedTime);
+              } else {
+                lineObj.time = assignedTime;
+                lineObj.timeFormatted = formatTimeShort(assignedTime);
+              }
+            }
+
+            // Bấm xong câu hiện tại (vd: câu 1) thì chuyển ngay ĐANG HÁT sang câu kế tiếp (câu 2)
+            state.activeLineIndex = nextIdx;
+            state.manualLineLock = true;
+
+            if (!state.tapAdvanceAndSave && typeof nextLineObj.time === 'number' && !Number.isNaN(nextLineObj.time)) {
+              audioEl.currentTime = Math.max(0, nextLineObj.time);
+              updateTimeUi();
+            }
+            if (audioEl.src && audioEl.paused) {
+              try { await audioEl.play(); } catch (_) {}
+            }
+
+            if (state.tapAdvanceAndSave) {
+              const song = getCurrentSong();
+              if (song) {
+                const rebuilt = rebuildLrcFromParsed(state.parsedLyrics);
+                song.lrcText = rebuilt;
+                song.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+                const editor = document.getElementById('lyricsEditor');
+                if (editor) editor.value = rebuilt;
+                await saveSongToDb(song);
+              }
+            }
+
+            const dispNow = formatLineByDisplayMode(nextLineObj);
+            const spot = document.getElementById('spotlightCurrentLine');
+            if (spot) {
+              spot.textContent = `♪ ĐANG HÁT: ${dispNow.primary}${dispNow.secondary ? ` (${dispNow.secondary})` : ''}`;
+            }
+            updateSpotlightTranslation(nextLineObj);
+
+            renderLyricsList();
+            const targetBtn = container.querySelector(`.lyric-line-btn[data-line-idx="${nextIdx}"]`);
+            if (targetBtn) {
+              targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            showToast(nextIdx > idx ? `✓ Xong câu ${idx + 1} → Đang hát câu ${nextIdx + 1}` : `♪ Đang hát câu ${nextIdx + 1}`);
+          });
+        });
+      }
+
+      function syncLyricsToTime(currentSec) {
+        if (!Array.isArray(state.parsedLyrics) || state.parsedLyrics.length === 0) {
+          const spot = document.getElementById('spotlightCurrentLine');
+          if (spot) spot.textContent = '♪ Chưa có lời bài hát';
+          updateSpotlightTranslation(null);
+          return;
+        }
+
+        const effectiveSec = (Number(currentSec) || 0) + (Number(state.lyricOffset) || 0);
+        if (!state.manualLineLock) {
+          let foundIdx = 0;
+          for (let i = 0; i < state.parsedLyrics.length; i++) {
+            const t = state.parsedLyrics[i].time;
+            if (typeof t === 'number' && !Number.isNaN(t) && effectiveSec >= t - 0.05) {
+              foundIdx = i;
+            }
+          }
+          if (foundIdx !== state.activeLineIndex) {
+            state.activeLineIndex = foundIdx;
+            renderLyricsList();
+          }
+        }
+
+        const activeLine = state.parsedLyrics[state.activeLineIndex] || state.parsedLyrics[0];
+        const disp = formatLineByDisplayMode(activeLine);
+        const spot = document.getElementById('spotlightCurrentLine');
+        if (spot) {
+          spot.textContent = `♪ ${disp.primary}${disp.secondary ? ` (${disp.secondary})` : ''}`;
+        }
+        updateSpotlightTranslation(activeLine);
+      }
+
+      const state = {
+        songs: [],
+        currentSongIndex: 0,
+        currentAudioFile: null,
+        objectUrl: null,
+        parsedLyrics: [],
+        activeLineIndex: 0,
+        manualLineLock: false,
+        tapAdvanceAndSave: true,
+        tapUndoStack: [],
+        displayMode: 'both',
+        singleLineMode: false,
+        lyricOffset: 0,
+        isPlaying: false,
+        playbackRate: 1,
+        pointA: null,
+        pointB: null,
+        abLoopEnabled: false,
+        loopCount: 0
+      };
+
+      function getInitialSampleSongs() {
+        return [
+          {
+            title: '月亮代表我的心 (Yuè liàng dài biǎo wǒ de xīn)',
+            artist: 'Đặng Lệ Quân (Teresa Teng)',
+            sourceBadge: 'BÀI MẪU',
+            lrcText: [
+              '[00:00.0] 你问我爱你有多深 (Nǐ wèn wǒ ài nǐ yǒu duō shēn)',
+              '[00:05.5] 我爱你有几分 (Wǒ ài nǐ yǒu jǐ fēn)',
+              '[00:10.5] 我的情也真 我的爱也真 (Wǒ de qíng yě zhēn, wǒ de ài yě zhēn)',
+              '[00:16.0] 月亮代表我的心 (Yuè liàng dài biǎo wǒ de xīn)'
+            ].join('\n')
+          }
+        ];
+      }
+
+      function getExtraSampleSongs() {
+        return [
+          {
+            title: '甜蜜蜜 (Tián mì mì)',
+            artist: 'Đặng Lệ Quân (Teresa Teng)',
+            sourceBadge: 'BÀI MẪU',
+            lrcText: [
+              '[00:00.0] 甜蜜蜜 你笑得甜蜜蜜 (Tián mì mì, nǐ xiào de tián mì mì)',
+              '[00:06.0] 好像花儿开在春风里 (Hǎo xiàng huā ér kāi zài chūn fēng lǐ)',
+              '[00:12.0] 在哪里 在哪里见过你 (Zài nǎ lǐ, zài nǎ lǐ jiàn guò nǐ)'
+            ].join('\n')
+          }
+        ];
+      }
+
+      /**
+       * Đưa nhạc và lời quay lại từ đầu (00:00.0 & câu đầu tiên) và tự động phát
+       */
+      async function restartFromStart() {
+        const currentSong = getCurrentSong();
+        const fileToPlay = state.currentAudioFile || (currentSong && currentSong.audioFile);
+
+        if (fileToPlay) {
+          if (!state.currentAudioFile) state.currentAudioFile = fileToPlay;
+          if (!audioEl.src) {
+            attachAudioFile(fileToPlay);
+          }
+        }
+
+        state.abLoopEnabled = false;
+        updateAbUi();
+        state.activeLineIndex = 0;
+        state.manualLineLock = false;
+        state.tapUndoStack = [];
+
+        if (currentSong) {
+          currentSong.lastPosition = 0;
+          await saveSongToDb(currentSong);
+        }
+
+        const startPlayback = async () => {
+          try {
+            audioEl.currentTime = 0;
+          } catch (_) {}
+          updateTimeUi();
+          renderLyricsList();
+
+          if (state.parsedLyrics && state.parsedLyrics.length > 0) {
+            const dispFirst = formatLineByDisplayMode(state.parsedLyrics[0]);
+            document.getElementById('spotlightCurrentLine').textContent =
+              `♪ ${dispFirst.primary}${dispFirst.secondary ? ` (${dispFirst.secondary})` : ''}`;
+            updateSpotlightTranslation(state.parsedLyrics[0]);
+          }
+
+          if (audioEl.src) {
+            try {
+              const playPromise = audioEl.play();
+              if (playPromise && typeof playPromise.then === 'function') {
+                await playPromise;
+              }
+              state.isPlaying = !audioEl.paused;
+              updatePlayButtonsUi();
+              showToast('⟲ Đang phát lại từ đầu (00:00.0)');
+            } catch (err) {
+              console.warn('Restart play error:', err);
+              state.isPlaying = false;
+              updatePlayButtonsUi();
+              showToast('Hãy chạm vào màn hình hoặc nút ▶ để phát');
+            }
+          } else {
+            audioEl.pause();
+            state.isPlaying = false;
+            updatePlayButtonsUi();
+            showToast('Hãy tải tệp nhạc để phát từ đầu');
+          }
+        };
+
+        if (audioEl.src && audioEl.readyState < 1) {
+          audioEl.addEventListener('loadedmetadata', startPlayback, { once: true });
+          audioEl.load();
+        } else {
+          await startPlayback();
+        }
+      }
+
+      /**
+       * Hoàn tác lần nhấp chuyển câu gần nhất hoặc lùi về câu trước / câu đầu
+       */
+      async function undoTapAdvance() {
+        const currentSong = getCurrentSong();
+        const historyList = Array.isArray(state.tapUndoStack) ? state.tapUndoStack : [];
+        const last = historyList.length > 0 ? historyList.pop() : null;
+
+        let targetIdx = 0;
+        if (last && typeof last.prevLineIndex === 'number') {
+          targetIdx = Math.max(0, Math.min(state.parsedLyrics.length - 1, last.prevLineIndex));
+          if (typeof last.prevTime === 'number' && !Number.isNaN(last.prevTime)) {
+            audioEl.currentTime = Math.max(0, last.prevTime);
+          }
+          if (last.prevLineObj && state.parsedLyrics[last.prevLineIndex]) {
+            state.parsedLyrics[last.prevLineIndex].time = last.prevLineObj.time;
+            state.parsedLyrics[last.prevLineIndex].timeFormatted = last.prevLineObj.timeFormatted;
+          }
+        } else {
+          targetIdx = Math.max(0, (state.activeLineIndex || 0) - 1);
+          const targetLine = state.parsedLyrics[targetIdx];
+          if (targetLine && typeof targetLine.time === 'number') {
+            audioEl.currentTime = Math.max(0, targetLine.time);
+          } else if (targetIdx === 0) {
+            audioEl.currentTime = 0;
+          }
+        }
+
+        state.activeLineIndex = targetIdx;
+        state.manualLineLock = true;
+        state.tapAdvanceAndSave = true;
+        updateTapAdvanceUi();
+
+        if (currentSong && state.parsedLyrics.length > 0) {
+          const rebuilt = rebuildLrcFromParsed(state.parsedLyrics);
+          currentSong.lrcText = rebuilt;
+          currentSong.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+          const editorEl = document.getElementById('lyricsEditor');
+          if (editorEl) editorEl.value = rebuilt;
+          await saveSongToDb(currentSong);
+        }
+
+        renderLyricsList();
+        const currentLineObj = state.parsedLyrics[state.activeLineIndex];
+        if (currentLineObj) {
+          const dispTarget = formatLineByDisplayMode(currentLineObj);
+          document.getElementById('spotlightCurrentLine').textContent =
+            `♪ ${dispTarget.primary}${dispTarget.secondary ? ` (${dispTarget.secondary})` : ''}`;
+          updateSpotlightTranslation(currentLineObj);
+        }
+
+        updateTimeUi();
+        showToast(`↩ Đã quay lại câu ${state.activeLineIndex + 1}${last ? ' & khôi phục mốc giờ' : ''}`);
+      }
+
+      /**
+       * Lưu mốc nhịp vừa bấm, chuyển sang chế độ chạy lời đồng bộ theo nhạc và về màn hình chính
+       */
+      async function finishTapSyncAndGoHome(customMsg) {
+        const currentSong = getCurrentSong();
+        if (currentSong && state.parsedLyrics.length > 0) {
+          const rebuilt = rebuildLrcFromParsed(state.parsedLyrics);
+          currentSong.lrcText = rebuilt;
+          currentSong.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+          const editorEl = document.getElementById('lyricsEditor');
+          if (editorEl) editorEl.value = rebuilt;
+          await saveSongToDb(currentSong);
+        }
+
+        state.tapAdvanceAndSave = false;
+        state.manualLineLock = false;
+        state.tapUndoStack = [];
+        updateTapAdvanceUi();
+        switchTab('player');
+        syncLyricsToTime(audioEl.currentTime || 0);
+        showToast(customMsg || '✓ Đã lưu nhịp & chuyển sang chạy lời theo nhạc');
+      }
+
+      function rebuildLrcFromParsed(list) {
+        return (list || [])
+          .map(item => {
+            const t = typeof item.time === 'number' && !Number.isNaN(item.time) ? Math.max(0, item.time) : 0;
+            const tag = `[${formatTimeShort(t)}]`;
+            const text = (item.hanzi || item.raw || item.pinyin || '').trim();
+            return `${tag} ${text}`;
+          })
+          .join('\n');
+      }
+
+      function updateTapAdvanceUi() {
+        const lbl = document.getElementById('tapAdvanceLabel');
+        const btn = document.getElementById('tapAdvanceModeBtn');
+        if (!lbl || !btn) return;
+        if (state.tapAdvanceAndSave) {
+          lbl.textContent = 'Giữ im + Nhấp sang câu: BẬT';
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-xs font-extrabold border border-emerald-200 dark:border-emerald-800';
+        } else {
+          lbl.textContent = 'Giữ im + Nhấp sang câu: TẮT';
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700';
+        }
+      }
+
+      /**
+       * Render danh sách đoạn lặp A–B đã lưu của bài hiện tại
+       */
+      function renderSavedSegments() {
+        const container = document.getElementById('savedSegmentsContainer');
+        if (!container) return;
+        const song = getCurrentSong();
+        const segs = (song && Array.isArray(song.savedSegments)) ? song.savedSegments : [];
+        if (segs.length === 0) {
+          container.innerHTML = `<span class="text-[11px] text-slate-400">Chưa có đoạn A–B nào được lưu.</span>`;
+          return;
+        }
+        container.innerHTML = segs.map((seg, i) => `
+          <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
+            <button type="button" data-seg-idx="${i}" class="apply-seg-btn hover:underline">
+              ${escapeHtml(seg.label || `Đoạn ${i + 1}`)} (${formatTimeShort(seg.pointA)} → ${formatTimeShort(seg.pointB)})
+            </button>
+            <button type="button" data-del-seg="${i}" class="del-seg-btn text-rose-500 hover:text-rose-700 ml-0.5" title="Xóa đoạn">✕</button>
+          </div>
+        `).join('');
+
+        container.querySelectorAll('.apply-seg-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-seg-idx'));
+            const s = segs[idx];
+            if (!s) return;
+            state.pointA = s.pointA;
+            state.pointB = s.pointB;
+            state.abLoopEnabled = true;
+            audioEl.currentTime = s.pointA;
+            updateAbUi();
+            updateTimeUi();
+            showToast(`Đang lặp ${s.label || `Đoạn ${idx + 1}`}`);
+          });
+        });
+
+        container.querySelectorAll('.del-seg-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-del-seg'));
+            if (!song || !Array.isArray(song.savedSegments)) return;
+            song.savedSegments.splice(idx, 1);
+            await saveSongToDb(song);
+            renderSavedSegments();
+            showToast('Đã xóa đoạn A–B');
+          });
+        });
+      }
+
+      /**
+       * Xuất đoạn A–B thành tệp MP3 (hoặc WAV dự phòng)
+       */
+      async function exportAbSegmentToMp3() {
+        const song = getCurrentSong();
+        const file = state.currentAudioFile || (song && song.audioFile);
+        if (!file) {
+          showToast('Vui lòng tải tệp nhạc trước khi xuất MP3');
+          return;
+        }
+        if (state.pointA === null || state.pointB === null || state.pointB <= state.pointA) {
+          showToast('Vui lòng đặt đủ điểm A và điểm B (B > A)');
+          return;
+        }
+
+        try {
+          showToast('⏳ Đang cắt đoạn & mã hóa MP3...');
+          const arrayBuf = await file.arrayBuffer();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const audioCtx = new AudioCtx();
+          const decoded = await audioCtx.decodeAudioData(arrayBuf);
+
+          const startSec = Math.max(0, Math.min(decoded.duration, state.pointA));
+          const endSec = Math.max(startSec + 0.1, Math.min(decoded.duration, state.pointB));
+          const startSample = Math.floor(startSec * decoded.sampleRate);
+          const endSample = Math.floor(endSec * decoded.sampleRate);
+          const frameCount = Math.max(1, endSample - startSample);
+
+          const ch0 = decoded.getChannelData(0).subarray(startSample, endSample);
+          const ch1 = decoded.numberOfChannels > 1
+            ? decoded.getChannelData(1).subarray(startSample, endSample)
+            : ch0;
+
+          const baseName = (song && song.title ? song.title : 'doan-ab').replace(/[\\/:*?"<>|]+/g, '_');
+
+          if (window.lamejs && typeof window.lamejs.Mp3Encoder === 'function') {
+            const channels = decoded.numberOfChannels > 1 ? 2 : 1;
+            const encoder = new window.lamejs.Mp3Encoder(channels, decoded.sampleRate, 128);
+            const leftInt16 = floatTo16BitPcm(ch0);
+            const rightInt16 = channels === 2 ? floatTo16BitPcm(ch1) : null;
+            const mp3Chunks = [];
+            const blockSize = 1152;
+
+            for (let i = 0; i < frameCount; i += blockSize) {
+              const lChunk = leftInt16.subarray(i, i + blockSize);
+              const mp3buf = channels === 2
+                ? encoder.encodeBuffer(lChunk, rightInt16.subarray(i, i + blockSize))
+                : encoder.encodeBuffer(lChunk);
+              if (mp3buf && mp3buf.length > 0) mp3Chunks.push(new Uint8Array(mp3buf));
+            }
+            const tail = encoder.flush();
+            if (tail && tail.length > 0) mp3Chunks.push(new Uint8Array(tail));
+
+            const blob = new Blob(mp3Chunks, { type: 'audio/mp3' });
+            triggerDownload(blob, `${baseName}_AB.mp3`);
+            await audioCtx.close();
+            showToast('⬇️ Đã xuất tệp MP3 thành công!');
+            return;
+          }
+
+          // Dự phòng WAV chuẩn nếu ngoại tuyến
+          const wavBlob = encodeWav(ch0, ch1, decoded.sampleRate);
+          triggerDownload(wavBlob, `${baseName}_AB.wav`);
+          await audioCtx.close();
+          showToast('⬇️ Đã xuất đoạn A–B dạng WAV');
+        } catch (err) {
+          console.error('Export MP3 error:', err);
+          showToast('Không thể xuất đoạn âm thanh này');
+        }
+      }
+
+      function floatTo16BitPcm(float32Arr) {
+        const out = new Int16Array(float32Arr.length);
+        for (let i = 0; i < float32Arr.length; i++) {
+          const s = Math.max(-1, Math.min(1, float32Arr[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return out;
+      }
+
+      function encodeWav(left, right, sampleRate) {
+        const numChannels = 2;
+        const length = left.length;
+        const buffer = new ArrayBuffer(44 + length * numChannels * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + length * numChannels * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * numChannels * 2, true);
+        view.setUint16(32, numChannels * 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, length * numChannels * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < length; i++) {
+          const l = Math.max(-1, Math.min(1, left[i]));
+          const r = Math.max(-1, Math.min(1, right[i]));
+          view.setInt16(offset, l < 0 ? l * 0x8000 : l * 0x7fff, true);
+          offset += 2;
+          view.setInt16(offset, r < 0 ? r * 0x8000 : r * 0x7fff, true);
+          offset += 2;
+        }
+        return new Blob([buffer], { type: 'audio/wav' });
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+      }
+
+      /**
+       * Render danh sách bài hát trong tab Thư viện & LRC
+       */
+      function renderSongList() {
+        const container = document.getElementById('songListContainer');
+        const badge = document.getElementById('songCountBadge');
+        if (badge) badge.textContent = `${state.songs.length} bài`;
+        if (!container) return;
+
+        container.innerHTML = state.songs.map((song, idx) => {
+          const isCurrent = idx === state.currentSongIndex;
+          return `
+            <div class="p-3 rounded-2xl border ${isCurrent ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700' : 'bg-slate-50/70 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700'} flex items-center justify-between gap-2">
+              <button type="button" data-song-idx="${idx}" class="select-song-btn text-left min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  ${isCurrent ? '♪ ' : ''}${escapeHtml(song.title || 'Bài hát chưa đặt tên')}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  ${escapeHtml(song.artist || 'Không rõ nghệ sĩ')} • ${song.audioFile ? 'Có tệp nhạc' : 'Chưa gắn nhạc'}
+                </div>
+              </button>
+              <button type="button" data-del-song="${idx}" class="del-song-btn px-2 py-1 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950">
+                Xóa
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.select-song-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-song-idx'));
+            await loadSongAtIndex(idx, { autoPlay: false });
+            switchTab('player');
+          });
+        });
+
+        container.querySelectorAll('.del-song-btn').forEach(btn => {
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const idx = Number(btn.getAttribute('data-del-song'));
+            if (state.songs.length <= 1) {
+              showToast('Cần giữ ít nhất 1 bài hát trong danh sách');
+              return;
+            }
+            const removed = state.songs[idx];
+            if (removed && removed.id) await deleteSongFromDb(removed.id);
+            state.songs.splice(idx, 1);
+            const nextIdx = Math.min(state.currentSongIndex, state.songs.length - 1);
+            await loadSongAtIndex(nextIdx, { autoPlay: false });
+            renderSongList();
+            showToast('Đã xóa bài hát');
+          });
+        });
+      }
+
+      /**
+       * Gắn toàn bộ sự kiện cho các nút bấm & điều khiển
+       */
+      function bindEvents() {
+        // Chuyển 3 tab điều hướng
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tabName = btn.getAttribute('data-tab');
+            if (tabName) switchTab(tabName);
+          });
+        });
+
+        // Nút Pinyin trên header & tab Lời
+        const togglePinyinCycle = () => {
+          const modes = ['both', 'pinyin', 'hanzi'];
+          const curIdx = modes.indexOf(state.displayMode);
+          state.displayMode = modes[(curIdx + 1) % modes.length];
+          updateDisplayModeUi();
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+          showToast(`Chế độ lời: ${document.getElementById('displayModeLabel')?.textContent || state.displayMode}`);
+        };
+        document.getElementById('headerPinyinBtn')?.addEventListener('click', togglePinyinCycle);
+
+        document.getElementById('translatePinyinTabBtn')?.addEventListener('click', () => {
+          state.parsedLyrics = state.parsedLyrics.map(item => {
+            const src = item.hanzi || item.raw || '';
+            const py = PinyinEngine.toPinyinLine(src);
+            return { ...item, pinyin: py };
+          });
+          state.displayMode = 'both';
+          updateDisplayModeUi();
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+          showToast('Đã dịch toàn bộ lời sang Pinyin');
+        });
+
+        // Chế độ Danh sách / Từng câu
+        document.getElementById('singleLineModeBtn')?.addEventListener('click', () => {
+          state.singleLineMode = !state.singleLineMode;
+          const lbl = document.getElementById('singleLineLabel');
+          if (lbl) lbl.textContent = state.singleLineMode ? 'Từng câu' : 'Danh sách';
+          renderLyricsList();
+        });
+
+        // Đổi giao diện Sáng / Tối
+        document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.toggle('dark');
+          document.documentElement.classList.toggle('light', !isDark);
+          const icon = document.getElementById('themeIcon');
+          if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+          try { localStorage.setItem('pinktune_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+        });
+
+        // Nút tải tệp nhạc & tệp LRC
+        document.getElementById('loadAudioFrontBtn')?.addEventListener('click', () => {
+          document.getElementById('audioFileInput')?.click();
+        });
+        document.getElementById('loadAudioLibBtn')?.addEventListener('click', () => {
+          document.getElementById('audioFileInput')?.click();
+        });
+        document.getElementById('loadLrcFileBtn')?.addEventListener('click', () => {
+          document.getElementById('lrcFileInput')?.click();
+        });
+
+        document.getElementById('audioFileInput')?.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const cleanName = file.name.replace(/\.[^/.]+$/, '').trim() || 'Tệp nhạc mới';
+          const newSong = createSongObject({
+            title: cleanName,
+            artist: 'Tệp âm thanh tải lên',
+            sourceBadge: 'TỆP NHẠC',
+            lrcText: '',
+            audioFile: file
+          });
+          state.songs.unshift(newSong);
+          await saveSongToDb(newSong);
+          await loadSongAtIndex(0, { autoPlay: false });
+          showToast(`Đã tạo bài mới từ tệp: ${file.name}`);
+          e.target.value = '';
+        });
+
+        document.getElementById('lrcFileInput')?.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const text = await file.text();
+          const editor = document.getElementById('lyricsEditor');
+          if (editor) editor.value = text;
+          state.parsedLyrics = parseLrcText(text);
+          state.activeLineIndex = 0;
+          state.manualLineLock = false;
+          const song = getCurrentSong();
+          if (song) {
+            song.lrcText = text;
+            song.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+            await saveSongToDb(song);
+          }
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+          showToast(`Đã nạp lời từ ${file.name}`);
+          e.target.value = '';
+        });
+
+        // Nút Chọn bài hát & Tìm / Dán lời
+        document.getElementById('pickSongFrontBtn')?.addEventListener('click', () => switchTab('library'));
+        document.getElementById('miniPickSongBtn')?.addEventListener('click', () => switchTab('library'));
+        document.getElementById('findOrPasteFrontBtn')?.addEventListener('click', () => openSearchModal());
+        document.getElementById('editOrSearchLyricsBtn')?.addEventListener('click', () => openSearchModal());
+
+        // Nút điều khiển phát nhạc chính & mini
+        const togglePlay = async () => {
+          const song = getCurrentSong();
+          if (!audioEl.src && song && song.audioFile) {
+            attachAudioFile(song.audioFile);
+          }
+          if (!audioEl.src) {
+            showToast('Hãy bấm "Tải tệp nhạc" để chọn file âm thanh');
+            return;
+          }
+          try {
+            if (audioEl.paused) {
+              await audioEl.play();
+            } else {
+              audioEl.pause();
+            }
+          } catch (err) {
+            console.warn('Play error:', err);
+            showToast('Không thể phát tệp âm thanh này');
+          }
+        };
+
+        document.getElementById('playPauseBtn')?.addEventListener('click', togglePlay);
+        document.getElementById('miniPlayBtn')?.addEventListener('click', togglePlay);
+
+        audioEl.addEventListener('play', () => {
+          state.isPlaying = true;
+          updatePlayButtonsUi();
+        });
+        audioEl.addEventListener('pause', () => {
+          state.isPlaying = false;
+          updatePlayButtonsUi();
+        });
+        audioEl.addEventListener('loadedmetadata', () => {
+          updateTimeUi();
+        });
+        audioEl.addEventListener('timeupdate', () => {
+          const cur = audioEl.currentTime || 0;
+          if (
+            state.abLoopEnabled &&
+            state.pointA !== null &&
+            state.pointB !== null &&
+            state.pointB > state.pointA &&
+            cur >= state.pointB - 0.03
+          ) {
+            audioEl.currentTime = state.pointA;
+            state.loopCount += 1;
+            const lc = document.getElementById('loopCountDisplay');
+            if (lc) lc.textContent = String(state.loopCount);
+          }
+          updateTimeUi();
+          syncLyricsToTime(audioEl.currentTime || 0);
+        });
+
+        // Nút Từ đầu, -2s, +2s, Câu trước, Câu tiếp
+        document.getElementById('restartFromStartPlayerBtn')?.addEventListener('click', restartFromStart);
+        document.getElementById('restartFromStartBtn')?.addEventListener('click', restartFromStart);
+        document.getElementById('undoTapAdvanceBtn')?.addEventListener('click', undoTapAdvance);
+        document.getElementById('finishTapSyncBtn')?.addEventListener('click', () => finishTapSyncAndGoHome());
+
+        // ==================== ĐIỀU KHIỂN LẶP A–B ====================
+        document.getElementById('setABtn')?.addEventListener('click', () => {
+          const cur = Number((audioEl.currentTime || 0).toFixed(1));
+          state.pointA = cur;
+          if (state.pointB !== null && state.pointB <= state.pointA) {
+            state.pointB = Number((state.pointA + 0.5).toFixed(1));
+          }
+          updateAbUi();
+          showToast(`Đã đặt điểm A: ${formatTimeShort(state.pointA)}`);
+        });
+
+        document.getElementById('setBBtn')?.addEventListener('click', () => {
+          const cur = Number((audioEl.currentTime || 0).toFixed(1));
+          if (state.pointA === null) {
+            state.pointA = 0;
+          }
+          if (cur <= state.pointA) {
+            state.pointB = Number((state.pointA + 1.0).toFixed(1));
+          } else {
+            state.pointB = cur;
+          }
+          state.abLoopEnabled = true;
+          updateAbUi();
+          showToast(`Đã đặt điểm B: ${formatTimeShort(state.pointB)} & bật Lặp A–B`);
+        });
+
+        document.getElementById('toggleAbBtn')?.addEventListener('click', () => {
+          if (!state.abLoopEnabled) {
+            const cur = Number((audioEl.currentTime || 0).toFixed(1));
+            if (state.pointA === null) {
+              state.pointA = cur;
+            }
+            if (state.pointB === null || state.pointB <= state.pointA) {
+              const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 0)
+                ? audioEl.duration
+                : state.pointA + 6;
+              state.pointB = Number(Math.min(dur, state.pointA + 6).toFixed(1));
+            }
+            state.abLoopEnabled = true;
+            if (cur < state.pointA || cur > state.pointB) {
+              audioEl.currentTime = state.pointA;
+            }
+            updateAbUi();
+            updateTimeUi();
+            showToast(`Đã bật Lặp A–B (${formatTimeShort(state.pointA)} → ${formatTimeShort(state.pointB)})`);
+          } else {
+            state.abLoopEnabled = false;
+            updateAbUi();
+            showToast('Đã tắt Lặp A–B');
+          }
+        });
+
+        document.getElementById('clearAbBtn')?.addEventListener('click', () => {
+          state.pointA = null;
+          state.pointB = null;
+          state.abLoopEnabled = false;
+          state.loopCount = 0;
+          const lc = document.getElementById('loopCountDisplay');
+          if (lc) lc.textContent = '0';
+          updateAbUi();
+          showToast('Đã xóa mốc lặp A–B');
+        });
+
+        document.getElementById('nudgeAMinusBtn')?.addEventListener('click', () => {
+          if (state.pointA === null) return;
+          state.pointA = Math.max(0, Number((state.pointA - 0.2).toFixed(1)));
+          updateAbUi();
+          showToast(`Chỉnh A: ${formatTimeShort(state.pointA)}`);
+        });
+
+        document.getElementById('nudgeAPlusBtn')?.addEventListener('click', () => {
+          if (state.pointA === null) return;
+          const maxA = state.pointB !== null ? Math.max(0, state.pointB - 0.5) : Infinity;
+          state.pointA = Math.min(maxA, Number((state.pointA + 0.2).toFixed(1)));
+          updateAbUi();
+          showToast(`Chỉnh A: ${formatTimeShort(state.pointA)}`);
+        });
+
+        document.getElementById('nudgeBMinusBtn')?.addEventListener('click', () => {
+          if (state.pointB === null) return;
+          const minB = (state.pointA !== null ? state.pointA : 0) + 0.5;
+          state.pointB = Math.max(minB, Number((state.pointB - 0.2).toFixed(1)));
+          updateAbUi();
+          showToast(`Chỉnh B: ${formatTimeShort(state.pointB)}`);
+        });
+
+        document.getElementById('nudgeBPlusBtn')?.addEventListener('click', () => {
+          if (state.pointB === null) return;
+          const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 0)
+            ? audioEl.duration
+            : Infinity;
+          state.pointB = Math.min(dur, Number((state.pointB + 0.2).toFixed(1)));
+          updateAbUi();
+          showToast(`Chỉnh B: ${formatTimeShort(state.pointB)}`);
+        });
+
+        document.getElementById('saveSegmentBtn')?.addEventListener('click', async () => {
+          if (state.pointA === null || state.pointB === null || state.pointB <= state.pointA) {
+            showToast('Hãy đặt đủ điểm A và B trước khi lưu đoạn');
+            return;
+          }
+          const song = getCurrentSong();
+          if (!song) return;
+          if (!Array.isArray(song.savedSegments)) song.savedSegments = [];
+          const segIndex = song.savedSegments.length + 1;
+          song.savedSegments.push({
+            label: `Đoạn ${segIndex}`,
+            pointA: state.pointA,
+            pointB: state.pointB
+          });
+          await saveSongToDb(song);
+          renderSavedSegments();
+          showToast(`Đã lưu Đoạn ${segIndex}`);
+        });
+
+        document.getElementById('exportSegmentMp3Btn')?.addEventListener('click', exportAbSegmentToMp3);
+
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const rate = parseFloat(btn.getAttribute('data-speed') || '1');
+            if (Number.isNaN(rate)) return;
+            state.playbackRate = rate;
+            audioEl.playbackRate = rate;
+            const badge = document.getElementById('speedValueBadge');
+            if (badge) badge.textContent = `${rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, '')}x`;
+            document.querySelectorAll('.speed-btn').forEach(b => {
+              const active = parseFloat(b.getAttribute('data-speed') || '1') === rate;
+              b.className = active
+                ? 'speed-btn py-2 rounded-2xl bg-rose-500 text-white text-xs font-extrabold transition'
+                : 'speed-btn py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold transition';
+            });
+            showToast(`Tốc độ phát: ${rate}x`);
+          });
+        });
+
+        const volSlider = document.getElementById('volumeSlider');
+        if (volSlider) {
+          audioEl.volume = parseFloat(volSlider.value || '0.9');
+          volSlider.addEventListener('input', () => {
+            const v = Math.max(0, Math.min(1, parseFloat(volSlider.value || '0.9')));
+            audioEl.volume = v;
+            const lbl = document.getElementById('volumeLabel');
+            if (lbl) lbl.textContent = `${Math.round(v * 100)}%`;
+          });
+        }
+
+        document.getElementById('tapAdvanceModeBtn')?.addEventListener('click', () => {
+          state.tapAdvanceAndSave = !state.tapAdvanceAndSave;
+          updateTapAdvanceUi();
+          showToast(state.tapAdvanceAndSave ? 'Đã bật Giữ im + Nhấp sang câu' : 'Đã tắt Giữ im + Nhấp sang câu');
+        });
+
+        document.getElementById('rewind2sBtn')?.addEventListener('click', () => {
+          audioEl.currentTime = Math.max(0, (audioEl.currentTime || 0) - 2);
+          updateTimeUi();
+        });
+        document.getElementById('forward2sBtn')?.addEventListener('click', () => {
+          const dur = audioEl.duration || Infinity;
+          audioEl.currentTime = Math.min(dur, (audioEl.currentTime || 0) + 2);
+          updateTimeUi();
+        });
+
+        document.getElementById('prevSentenceBtn')?.addEventListener('click', () => {
+          if (!state.parsedLyrics.length) {
+            audioEl.currentTime = Math.max(0, (audioEl.currentTime || 0) - 5);
+            return;
+          }
+          const prevIdx = Math.max(0, (state.activeLineIndex || 0) - 1);
+          state.activeLineIndex = prevIdx;
+          state.manualLineLock = true;
+          const t = state.parsedLyrics[prevIdx]?.time;
+          if (typeof t === 'number' && !Number.isNaN(t)) audioEl.currentTime = Math.max(0, t);
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+        });
+
+        document.getElementById('nextSentenceBtn')?.addEventListener('click', () => {
+          if (!state.parsedLyrics.length) {
+            audioEl.currentTime = (audioEl.currentTime || 0) + 5;
+            return;
+          }
+          const nextIdx = Math.min(state.parsedLyrics.length - 1, (state.activeLineIndex || 0) + 1);
+          state.activeLineIndex = nextIdx;
+          state.manualLineLock = true;
+          const t = state.parsedLyrics[nextIdx]?.time;
+          if (typeof t === 'number' && !Number.isNaN(t)) audioEl.currentTime = Math.max(0, t);
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+        });
+
+        // Tua trên thanh tiến trình (hỗ trợ cả click lẫn vuốt/kéo chuột & cảm ứng)
+        const trackEl = document.getElementById('progressTrack');
+        const markerAEl = document.getElementById('markerA');
+        const markerBEl = document.getElementById('markerB');
+
+        function getTimeFromClientX(clientX) {
+          if (!trackEl) return 0;
+          const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 0)
+            ? audioEl.duration
+            : 200;
+          const rect = trackEl.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+          return Number((ratio * dur).toFixed(1));
+        }
+
+        let dragMode = null; // 'seek' | 'A' | 'B' | null
+
+        const startDrag = (mode, clientX) => {
+          dragMode = mode;
+          state.manualLineLock = false;
+          const sec = getTimeFromClientX(clientX);
+          if (mode === 'seek') {
+            audioEl.currentTime = sec;
+            updateTimeUi();
+            syncLyricsToTime(sec);
+          } else if (mode === 'A') {
+            state.pointA = sec;
+            if (state.pointB !== null && state.pointB <= state.pointA) {
+              state.pointB = Number((state.pointA + 0.5).toFixed(1));
+            }
+            updateAbUi();
+          } else if (mode === 'B') {
+            if (state.pointA === null) state.pointA = 0;
+            state.pointB = Math.max(Number((state.pointA + 0.5).toFixed(1)), sec);
+            updateAbUi();
+          }
+        };
+
+        const moveDrag = (clientX) => {
+          if (!dragMode) return;
+          const sec = getTimeFromClientX(clientX);
+          if (dragMode === 'seek') {
+            audioEl.currentTime = sec;
+            updateTimeUi();
+            syncLyricsToTime(sec);
+          } else if (dragMode === 'A') {
+            state.pointA = sec;
+            if (state.pointB !== null && state.pointB <= state.pointA) {
+              state.pointB = Number((state.pointA + 0.5).toFixed(1));
+            }
+            updateAbUi();
+          } else if (dragMode === 'B') {
+            const minB = (state.pointA !== null ? state.pointA : 0) + 0.5;
+            state.pointB = Math.max(Number(minB.toFixed(1)), sec);
+            updateAbUi();
+          }
+        };
+
+        const endDrag = () => {
+          if (!dragMode) return;
+          const finishedMode = dragMode;
+          dragMode = null;
+          if (finishedMode === 'A' && state.pointA !== null) {
+            showToast(`Chốt A: ${formatTimeShort(state.pointA)}`);
+          } else if (finishedMode === 'B' && state.pointB !== null) {
+            showToast(`Chốt B: ${formatTimeShort(state.pointB)}`);
+          }
+        };
+
+        if (trackEl) {
+          trackEl.addEventListener('mousedown', (e) => {
+            if (e.target === markerAEl || e.target === markerBEl) return;
+            e.preventDefault();
+            startDrag('seek', e.clientX);
+          });
+          trackEl.addEventListener('touchstart', (e) => {
+            if (e.target === markerAEl || e.target === markerBEl) return;
+            if (e.touches && e.touches[0]) {
+              startDrag('seek', e.touches[0].clientX);
+            }
+          }, { passive: true });
+        }
+
+        if (markerAEl) {
+          markerAEl.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            startDrag('A', e.clientX);
+          });
+          markerAEl.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+            if (e.touches && e.touches[0]) {
+              startDrag('A', e.touches[0].clientX);
+            }
+          }, { passive: true });
+        }
+
+        if (markerBEl) {
+          markerBEl.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            startDrag('B', e.clientX);
+          });
+          markerBEl.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+            if (e.touches && e.touches[0]) {
+              startDrag('B', e.touches[0].clientX);
+            }
+          }, { passive: true });
+        }
+
+        window.addEventListener('mousemove', (e) => {
+          if (!dragMode) return;
+          moveDrag(e.clientX);
+        });
+        window.addEventListener('touchmove', (e) => {
+          if (!dragMode || !e.touches || !e.touches[0]) return;
+          e.preventDefault();
+          moveDrag(e.touches[0].clientX);
+        }, { passive: false });
+        window.addEventListener('mouseup', endDrag);
+        window.addEventListener('touchend', endDrag);
+        window.addEventListener('touchcancel', endDrag);
+
+        // Độ lệch lời (-0.1s / +0.1s)
+        const updateOffsetUi = () => {
+          const el = document.getElementById('offsetDisplay');
+          if (el) el.textContent = `${state.lyricOffset >= 0 ? '+' : ''}${state.lyricOffset.toFixed(1)}s`;
+          syncLyricsToTime(audioEl.currentTime || 0);
+        };
+        document.getElementById('offsetMinusBtn')?.addEventListener('click', () => {
+          state.lyricOffset = Number((state.lyricOffset - 0.1).toFixed(1));
+          updateOffsetUi();
+        });
+        document.getElementById('offsetPlusBtn')?.addEventListener('click', () => {
+          state.lyricOffset = Number((state.lyricOffset + 0.1).toFixed(1));
+          updateOffsetUi();
+        });
+        document.getElementById('offsetResetBtn')?.addEventListener('click', () => {
+          state.lyricOffset = 0;
+          updateOffsetUi();
+        });
+
+        // Các nút trong tab Thư viện & LRC
+        document.getElementById('convertPinyinLibBtn')?.addEventListener('click', () => {
+          const editor = document.getElementById('lyricsEditor');
+          if (!editor) return;
+          const lines = editor.value.split('\n').map(line => {
+            if (!line.trim()) return '';
+            const py = PinyinEngine.toPinyinLine(line.replace(/\[[^\]]*\]/g, ''));
+            return PinyinEngine.hasChinese(line) ? `${line} (${py})` : line;
+          });
+          editor.value = lines.join('\n');
+          state.parsedLyrics = parseLrcText(editor.value);
+          renderLyricsList();
+          showToast('Đã chuyển Pinyin trong trình soạn thảo');
+        });
+
+        document.getElementById('aiSyncLrcBtn')?.addEventListener('click', async () => {
+          const editor = document.getElementById('lyricsEditor');
+          const raw = editor ? editor.value : '';
+          if (!raw.trim()) {
+            showToast('Chưa có nội dung lời để căn nhịp');
+            return;
+          }
+          const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 10)
+            ? audioEl.duration
+            : Math.max(120, raw.split('\n').filter(l => l.trim()).length * 5);
+          const synced = autoGenerateLrcTimestamps(raw, dur);
+          if (editor) editor.value = synced;
+          state.parsedLyrics = parseLrcText(synced);
+          state.tapAdvanceAndSave = false;
+          state.manualLineLock = false;
+          updateTapAdvanceUi();
+
+          const song = getCurrentSong();
+          if (song) {
+            song.lrcText = synced;
+            song.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+            await saveSongToDb(song);
+          }
+
+          renderLyricsList();
+          switchTab('lyrics');
+          syncLyricsToTime(audioEl.currentTime || 0);
+          if (audioEl.src && audioEl.paused) {
+            try { await audioEl.play(); } catch (_) {}
+          }
+          showToast('⏱️ Đã căn nhịp LRC & đồng bộ theo nhạc');
+        });
+
+        document.getElementById('saveSongBtn')?.addEventListener('click', async () => {
+          const titleInput = document.getElementById('searchTitleInput')?.value.trim();
+          const artistInput = document.getElementById('searchArtistInput')?.value.trim();
+          const lrcText = document.getElementById('lyricsEditor')?.value || '';
+          const parsed = parseLrcText(lrcText);
+          state.parsedLyrics = parsed;
+
+          let song = getCurrentSong();
+          if (!song) song = createSongObject({ title: titleInput || 'Bài hát mới', artist: artistInput || '', lrcText });
+          if (titleInput) song.title = titleInput;
+          if (artistInput) song.artist = artistInput;
+          song.lrcText = lrcText;
+          song.parsedLyrics = parsed.map(x => ({ ...x }));
+          if (state.currentAudioFile) song.audioFile = state.currentAudioFile;
+
+          await saveSongToDb(song);
+          updateSongHeaderUi();
+          renderSongList();
+          renderLyricsList();
+          syncLyricsToTime(audioEl.currentTime || 0);
+          showToast('💾 Đã lưu bài hát & lời LRC');
+        });
+
+        document.getElementById('clearLyricsEditorBtn')?.addEventListener('click', () => {
+          const editor = document.getElementById('lyricsEditor');
+          if (editor) editor.value = '';
+          state.parsedLyrics = [];
+          renderLyricsList();
+        });
+
+        document.getElementById('loadMoreSamplesBtn')?.addEventListener('click', async () => {
+          const extra = getExtraSampleSongs();
+          for (const s of extra) {
+            const exists = state.songs.some(item => item.title === s.title);
+            if (!exists) {
+              const obj = createSongObject(s);
+              state.songs.push(obj);
+              await saveSongToDb(obj);
+            }
+          }
+          renderSongList();
+          showToast('Đã nạp thêm bài mẫu');
+        });
+
+        document.getElementById('aiSearchLyricsBtn')?.addEventListener('click', () => {
+          const t = document.getElementById('searchTitleInput')?.value.trim() || getCurrentSong()?.title || '';
+          const a = document.getElementById('searchArtistInput')?.value.trim() || getCurrentSong()?.artist || '';
+          openSearchModal(t, a);
+        });
+
+        // Modal tìm kiếm & dán lời
+        document.getElementById('closeSearchModalBtn')?.addEventListener('click', () => {
+          document.getElementById('searchResultsModal')?.classList.add('hidden');
+        });
+
+        document.getElementById('openGoogleSearchBtn')?.addEventListener('click', () => {
+          const q = encodeURIComponent(`${document.getElementById('searchTitleInput')?.value || ''} ${document.getElementById('searchArtistInput')?.value || ''} 歌词 lyrics`.trim());
+          window.open(`https://www.google.com/search?q=${q}`, '_blank', 'noopener');
+        });
+
+        document.getElementById('openYoutubeSearchBtn')?.addEventListener('click', () => {
+          const q = encodeURIComponent(`${document.getElementById('searchTitleInput')?.value || ''} ${document.getElementById('searchArtistInput')?.value || ''} lyrics`.trim());
+          window.open(`https://www.youtube.com/results?search_query=${q}`, '_blank', 'noopener');
+        });
+
+        document.getElementById('applyQuickPasteSyncBtn')?.addEventListener('click', async () => {
+          const raw = document.getElementById('quickPasteLyricInput')?.value || '';
+          if (!raw.trim()) {
+            showToast('Hãy dán lời bài hát trước');
+            return;
+          }
+          const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 10)
+            ? audioEl.duration
+            : Math.max(120, raw.split('\n').filter(l => l.trim()).length * 5);
+          const synced = autoGenerateLrcTimestamps(raw, dur);
+          const editor = document.getElementById('lyricsEditor');
+          if (editor) editor.value = synced;
+          state.parsedLyrics = parseLrcText(synced);
+          const song = getCurrentSong();
+          if (song) {
+            song.lrcText = synced;
+            song.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+            await saveSongToDb(song);
+          }
+          document.getElementById('searchResultsModal')?.classList.add('hidden');
+          renderLyricsList();
+          switchTab('lyrics');
+          syncLyricsToTime(audioEl.currentTime || 0);
+          showToast('✨ Đã áp dụng lời & tự căn nhịp');
+        });
+      }
+
+      function openSearchModal(title = '', artist = '') {
+        const modal = document.getElementById('searchResultsModal');
+        const qText = document.getElementById('searchModalQueryText');
+        const listEl = document.getElementById('searchResultsList');
+        const query = `${title} ${artist}`.trim() || 'Bài hát tiếng Trung';
+        if (qText) qText.textContent = `Từ khóa: ${query}`;
+        if (listEl) {
+          const matches = state.songs.filter(s =>
+            !title || (s.title || '').toLowerCase().includes(title.toLowerCase()) || (s.artist || '').toLowerCase().includes(title.toLowerCase())
+          );
+          listEl.innerHTML = matches.slice(0, 4).map((s, i) => `
+            <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">${escapeHtml(s.title)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(s.artist || '')}</div>
+              </div>
+              <button type="button" data-apply-idx="${i}" class="apply-sample-lyric-btn px-2.5 py-1 rounded-xl bg-rose-500 text-white text-xs font-extrabold shrink-0">
+                Dùng lời này
+              </button>
+            </div>
+          `).join('') || `<div class="text-xs text-slate-500">Bạn có thể tìm trên Google / YouTube hoặc dán lời vào ô bên dưới.</div>`;
+
+          listEl.querySelectorAll('.apply-sample-lyric-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const idx = Number(btn.getAttribute('data-apply-idx'));
+              const chosen = matches[idx];
+              if (!chosen) return;
+              const editor = document.getElementById('lyricsEditor');
+              if (editor) editor.value = chosen.lrcText || '';
+              state.parsedLyrics = parseLrcText(chosen.lrcText || '');
+              const curSong = getCurrentSong();
+              if (curSong) {
+                curSong.lrcText = chosen.lrcText || '';
+                curSong.parsedLyrics = state.parsedLyrics.map(x => ({ ...x }));
+                await saveSongToDb(curSong);
+              }
+              modal?.classList.add('hidden');
+              renderLyricsList();
+              syncLyricsToTime(audioEl.currentTime || 0);
+              showToast('Đã áp dụng lời bài hát');
+            });
+          });
+        }
+        modal?.classList.remove('hidden');
+      }
+
+      function autoGenerateLrcTimestamps(rawText, durationSec) {
+        const lines = String(rawText || '')
+          .split(/\r?\n/)
+          .map(l => l.replace(/\[[^\]]*\]/g, '').trim())
+          .filter(Boolean);
+        if (lines.length === 0) return '';
+        const step = Math.max(2, (durationSec - 2) / lines.length);
+        return lines.map((line, i) => {
+          const sec = Math.min(durationSec - 0.5, i * step);
+          return `[${formatTimeShort(sec)}] ${line}`;
+        }).join('\n');
+      }
+
+      function parseLrcText(lrcText) {
+        const lines = String(lrcText || '').split(/\r?\n/);
+        const result = [];
+        for (const rawLine of lines) {
+          const trimmed = rawLine.trim();
+          if (!trimmed) continue;
+          const timeMatch = trimmed.match(/\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]/);
+          let timeSec = null;
+          if (timeMatch) {
+            timeSec = Number(timeMatch[1]) * 60 + parseFloat(timeMatch[2]);
+          }
+          const content = trimmed.replace(/\[[^\]]*\]/g, '').trim();
+          if (!content) continue;
+
+          // Tách chữ Hán & Pinyin nếu có dạng "Hán (Pinyin)"
+          let hanzi = content;
+          let pinyin = '';
+          const parenMatch = content.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+          if (parenMatch) {
+            hanzi = parenMatch[1].trim();
+            pinyin = parenMatch[2].trim();
+          } else if (PinyinEngine.hasChinese(content)) {
+            pinyin = PinyinEngine.toPinyinLine(content);
+          }
+
+          result.push({
+            time: timeSec,
+            timeFormatted: timeSec !== null ? formatTimeShort(timeSec) : '--:--.-',
+            raw: content,
+            hanzi,
+            pinyin
+          });
+        }
+        return result;
+      }
+
+      function createSongObject(seed) {
+        const lrcText = seed.lrcText || '';
+        return {
+          id: seed.id || `song_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: seed.title || 'Bài hát mới',
+          artist: seed.artist || '',
+          sourceBadge: seed.sourceBadge || 'TÙY CHỈNH',
+          lrcText,
+          parsedLyrics: parseLrcText(lrcText),
+          savedSegments: Array.isArray(seed.savedSegments) ? seed.savedSegments : [],
+          lastPosition: seed.lastPosition || 0,
+          audioFile: seed.audioFile || null
+        };
+      }
+
+      function getCurrentSong() {
+        return state.songs[state.currentSongIndex] || null;
+      }
+
+      function attachAudioFile(file) {
+        if (!file) return;
+        if (state.objectUrl) {
+          try { URL.revokeObjectURL(state.objectUrl); } catch (_) {}
+        }
+        state.objectUrl = URL.createObjectURL(file);
+        audioEl.src = state.objectUrl;
+        audioEl.playbackRate = state.playbackRate || 1;
+        audioEl.load();
+      }
+
+      async function loadSongAtIndex(index, opts = {}) {
+        if (!state.songs.length) return;
+        state.currentSongIndex = Math.max(0, Math.min(state.songs.length - 1, index));
+        const song = getCurrentSong();
+        if (!song) return;
+
+        state.pointA = null;
+        state.pointB = null;
+        state.abLoopEnabled = false;
+        state.loopCount = 0;
+        state.activeLineIndex = 0;
+        state.manualLineLock = false;
+        state.tapUndoStack = [];
+        state.currentAudioFile = song.audioFile || null;
+
+        if (song.audioFile) {
+          attachAudioFile(song.audioFile);
+        } else {
+          audioEl.removeAttribute('src');
+          audioEl.load();
+        }
+
+        state.parsedLyrics = Array.isArray(song.parsedLyrics) && song.parsedLyrics.length > 0
+          ? song.parsedLyrics.map(x => ({ ...x }))
+          : parseLrcText(song.lrcText || '');
+
+        const editor = document.getElementById('lyricsEditor');
+        if (editor) editor.value = song.lrcText || '';
+        const titleInp = document.getElementById('searchTitleInput');
+        if (titleInp) titleInp.value = song.title || '';
+        const artistInp = document.getElementById('searchArtistInput');
+        if (artistInp) artistInp.value = song.artist || '';
+
+        updateSongHeaderUi();
+        updateAbUi();
+        updateTimeUi();
+        renderSavedSegments();
+        renderLyricsList();
+        renderSongList();
+        syncLyricsToTime(0);
+
+        if (opts.autoPlay && audioEl.src) {
+          try { await audioEl.play(); } catch (_) {}
+        }
+      }
+
+      function updateSongHeaderUi() {
+        const song = getCurrentSong();
+        if (!song) return;
+        const badge = document.getElementById('trackSourceBadge');
+        if (badge) badge.textContent = song.sourceBadge || 'BÀI HÁT';
+        const titleEl = document.getElementById('playerTitle');
+        if (titleEl) titleEl.textContent = song.title || 'Chưa đặt tên';
+        const artistEl = document.getElementById('playerArtist');
+        if (artistEl) artistEl.textContent = song.artist || 'Không rõ nghệ sĩ';
+        const miniTitle = document.getElementById('miniTrackTitle');
+        if (miniTitle) miniTitle.textContent = song.title || 'Chưa đặt tên';
+        const lc = document.getElementById('loopCountDisplay');
+        if (lc) lc.textContent = String(state.loopCount || 0);
+      }
+
+      function updatePlayButtonsUi() {
+        const icon = document.getElementById('playPauseIcon');
+        if (icon) icon.textContent = state.isPlaying ? '⏸' : '▶';
+        const miniIcon = document.getElementById('miniPlayIcon');
+        if (miniIcon) miniIcon.textContent = state.isPlaying ? '⏸' : '▶';
+      }
+
+      function updateTimeUi() {
+        const cur = audioEl.currentTime || 0;
+        const dur = (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 0)
+          ? audioEl.duration
+          : 200;
+
+        const curTxt = document.getElementById('currentTimeText');
+        if (curTxt) curTxt.textContent = formatTimeShort(cur);
+        const durTxt = document.getElementById('durationTimeText');
+        if (durTxt) durTxt.textContent = formatTimeShort(dur);
+        const miniTime = document.getElementById('miniTrackTime');
+        if (miniTime) miniTime.textContent = `${formatTimeShort(cur)} / ${formatTimeShort(dur)}`;
+
+        const fill = document.getElementById('progressFill');
+        if (fill) fill.style.width = `${Math.max(0, Math.min(100, (cur / dur) * 100))}%`;
+
+        const markerA = document.getElementById('markerA');
+        const markerB = document.getElementById('markerB');
+        const region = document.getElementById('abRegionHighlight');
+
+        if (markerA) {
+          if (state.pointA !== null) {
+            markerA.classList.remove('hidden');
+            markerA.style.left = `${Math.max(0, Math.min(100, (state.pointA / dur) * 100))}%`;
+          } else {
+            markerA.classList.add('hidden');
+          }
+        }
+        if (markerB) {
+          if (state.pointB !== null) {
+            markerB.classList.remove('hidden');
+            markerB.style.left = `${Math.max(0, Math.min(100, (state.pointB / dur) * 100))}%`;
+          } else {
+            markerB.classList.add('hidden');
+          }
+        }
+        if (region) {
+          if (state.pointA !== null && state.pointB !== null && state.pointB > state.pointA) {
+            const leftPct = Math.max(0, Math.min(100, (state.pointA / dur) * 100));
+            const rightPct = Math.max(0, Math.min(100, (state.pointB / dur) * 100));
+            region.classList.remove('hidden');
+            region.style.left = `${leftPct}%`;
+            region.style.width = `${Math.max(0, rightPct - leftPct)}%`;
+          } else {
+            region.classList.add('hidden');
+          }
+        }
+      }
+
+      function updateAbUi() {
+        const aDisp = document.getElementById('pointADisplay');
+        const bDisp = document.getElementById('pointBDisplay');
+        const stLbl = document.getElementById('toggleAbState');
+        const inlineAb = document.getElementById('abStatusInline');
+        const headerBadge = document.getElementById('headerAbBadge');
+
+        if (aDisp) aDisp.textContent = state.pointA !== null ? formatTimeShort(state.pointA) : '--:--.-';
+        if (bDisp) bDisp.textContent = state.pointB !== null ? formatTimeShort(state.pointB) : '--:--.-';
+        if (stLbl) {
+          stLbl.textContent = state.abLoopEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT';
+          stLbl.className = state.abLoopEnabled
+            ? 'text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5'
+            : 'text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5';
+        }
+        if (inlineAb) {
+          inlineAb.textContent = state.abLoopEnabled
+            ? `Lặp A–B: Bật (${formatTimeShort(state.pointA || 0)} → ${formatTimeShort(state.pointB || 0)})`
+            : 'Lặp A–B: Tắt';
+        }
+        if (headerBadge) {
+          if (state.abLoopEnabled) {
+            headerBadge.classList.remove('hidden');
+            headerBadge.textContent = 'A-B ON';
+          } else {
+            headerBadge.classList.add('hidden');
+          }
+        }
+        updateTimeUi();
+      }
+
+      function updateDisplayModeUi() {
+        const lbl = document.getElementById('displayModeLabel');
+        if (!lbl) return;
+        if (state.displayMode === 'both') lbl.textContent = 'Pinyin + Hán';
+        else if (state.displayMode === 'pinyin') lbl.textContent = 'Chỉ Pinyin';
+        else lbl.textContent = 'Chỉ Hán';
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+        });
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          const active = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('text-rose-600', active);
+          btn.classList.toggle('dark:text-rose-400', active);
+          btn.classList.toggle('font-extrabold', active);
+          btn.classList.toggle('border-rose-500', active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('dark:text-slate-400', !active);
+          btn.classList.toggle('font-bold', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+      }
+
+      function formatTimeShort(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const mins = Math.floor(s / 60);
+        const rem = s % 60;
+        const wholeSec = Math.floor(rem);
+        const tenths = Math.floor((rem - wholeSec) * 10);
+        return `${String(mins).padStart(2, '0')}:${String(wholeSec).padStart(2, '0')}.${tenths}`;
       }
 
       function escapeHtml(str) {
-        return String(str)
+        return String(str || '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
       }
 
-      // --- Quét thiết bị micro ---
-      async function scanMicrophones(askPermission) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-          showNotice(
-            'Không hỗ trợ liệt kê micro',
-            'Trình duyệt hiện tại không hỗ trợ quét danh sách micro, hệ thống vẫn dùng micro mặc định nếu có.'
-          );
-          return;
-        }
-
-        try {
-          if (askPermission && navigator.mediaDevices.getUserMedia) {
-            const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            tempStream.getTracks().forEach((t) => {
-              try { t.stop(); } catch (_) {}
-            });
-          }
-
-          const allDevices = await navigator.mediaDevices.enumerateDevices();
-          const mics = allDevices.filter((d) => d.kind === 'audioinput');
-          const prev = micSelect.value;
-
-          micSelect.innerHTML = '<option value="">Micro mặc định của hệ thống</option>';
-          mics.forEach((m, idx) => {
-            const opt = document.createElement('option');
-            opt.value = m.deviceId || '';
-            opt.textContent = (m.label && m.label.trim()) ? m.label.trim() : `Micro #${idx + 1}`;
-            micSelect.appendChild(opt);
-          });
-
-          if (prev && mics.some((m) => m.deviceId === prev)) {
-            micSelect.value = prev;
-          }
-
-          if (askPermission) {
-            hideNotice();
-            showNotice(
-              'Đã cập nhật danh sách micro',
-              mics.length > 0 ? `Tìm thấy ${mics.length} thiết bị micro.` : 'Đang dùng micro mặc định của hệ thống.'
-            );
-          }
-        } catch (err) {
-          showNotice(
-            'Không quét được micro',
-            'Vui lòng kiểm tra quyền Micro trên trình duyệt hoặc mở trang ở tab riêng / kết nối HTTPS.'
-          );
-        }
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        if (!box) return;
+        box.textContent = msg;
+        box.classList.remove('opacity-0');
+        box.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.remove('opacity-100');
+          box.classList.add('opacity-0');
+        }, 2400);
       }
 
-      scanMicBtn.addEventListener('click', () => scanMicrophones(true));
-      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-        navigator.mediaDevices.addEventListener('devicechange', () => scanMicrophones(false));
-      }
+      // IndexedDB lưu trữ bài hát & file âm thanh cục bộ
+      const DB_NAME = 'PinkTuneDB_v1';
+      const STORE_NAME = 'songs';
 
-      // --- Canvas sóng âm ---
-      function resizeCanvas() {
-        const rect = waveCanvas.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        waveCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
-        waveCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
-        if (state === 'idle') {
-          drawIdleWave();
-        }
-      }
-
-      window.addEventListener('resize', resizeCanvas);
-
-      function drawIdleWave() {
-        const w = waveCanvas.width;
-        const h = waveCanvas.height;
-        waveCtx.clearRect(0, 0, w, h);
-
-        waveCtx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
-        waveCtx.lineWidth = 1;
-        waveCtx.beginPath();
-        waveCtx.moveTo(0, h / 2);
-        waveCtx.lineTo(w, h / 2);
-        waveCtx.stroke();
-
-        // Vẽ vạch ngưỡng tham chiếu
-        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
-        waveCtx.save();
-        waveCtx.setLineDash([6, 6]);
-        waveCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-        waveCtx.lineWidth = 1.5;
-        waveCtx.beginPath();
-        waveCtx.moveTo(0, threshY);
-        waveCtx.lineTo(w, threshY);
-        waveCtx.stroke();
-        waveCtx.restore();
-
-        waveCtx.fillStyle = 'rgba(251, 191, 36, 0.85)';
-        waveCtx.font = `${Math.max(11, Math.floor(h * 0.065))}px "JetBrains Mono", monospace`;
-        waveCtx.fillText(`Ngưỡng ${thresholdPct}%`, 10, Math.max(16, threshY - 6));
-      }
-
-      function setLevelUI(pct) {
-        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-        levelBar.style.width = `${clamped}%`;
-        levelText.textContent = `${clamped}%`;
-      }
-
-      function setupAnalyser(stream) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!audioCtx) {
-          audioCtx = new Ctx();
-        }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-        if (micSource) {
-          try { micSource.disconnect(); } catch (_) {}
-        }
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.75;
-
-        monitorGain = audioCtx.createGain();
-        monitorGain.gain.value = isMonitoringMic ? 1.0 : 0.0;
-
-        micSource = audioCtx.createMediaStreamSource(stream);
-        micSource.connect(analyser);
-        analyser.connect(monitorGain);
-        monitorGain.connect(audioCtx.destination);
-
-        freqArr = new Uint8Array(analyser.frequencyBinCount);
-        timeArr = new Uint8Array(analyser.fftSize);
-      }
-
-      function stopAnalyser() {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-        if (micSource) {
-          try { micSource.disconnect(); } catch (_) {}
-          micSource = null;
-        }
-        if (monitorGain) {
-          try { monitorGain.disconnect(); } catch (_) {}
-          monitorGain = null;
-        }
-        analyser = null;
-        setLevelUI(0);
-      }
-
-      function updateMonitorButtonUI() {
-        if (!btnMonitorMic) return;
-        if (isMonitoringMic) {
-          btnMonitorMic.textContent = 'Nghe thử mic: Bật';
-          btnMonitorMic.className = 'w-full sm:w-auto px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm text-sky-950 bg-sky-400 hover:bg-sky-300 border border-sky-300 transition cursor-pointer';
-        } else {
-          btnMonitorMic.textContent = 'Nghe thử mic: Tắt';
-          btnMonitorMic.className = 'w-full sm:w-auto px-4 py-3 rounded-2xl font-medium text-xs sm:text-sm text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 transition cursor-pointer';
-        }
-        if (monitorGain && audioCtx) {
-          monitorGain.gain.setTargetAtTime(isMonitoringMic ? 1.0 : 0.0, audioCtx.currentTime, 0.02);
-        }
-      }
-
-      if (btnMonitorMic) {
-        btnMonitorMic.addEventListener('click', async () => {
-          isMonitoringMic = !isMonitoringMic;
-          updateMonitorButtonUI();
-          if (audioCtx && audioCtx.state === 'suspended') {
-            try { await audioCtx.resume(); } catch (_) {}
-          }
-          if (isMonitoringMic && !isRecordingSample && state === 'idle') {
-            showNotice(
-              'Đang bật nghe thử mic',
-              'Nếu dùng loa ngoài gần micro có thể bị vọng/hú — nên đeo tai nghe khi bật Nghe thử mic.'
-            );
-          }
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
         });
       }
 
-      // --- Đếm lần may tự động theo ngưỡng âm thanh ---
-      function renderLiveMarkers() {
-        stitchCountText.textContent = String(stitchCount);
-        liveMarkerCount.textContent = String(liveMarkers.length);
-
-        if (liveMarkers.length === 0) {
-          liveMarkerList.textContent = 'Chưa có mốc thời gian nào.';
-          return;
+      async function getAllSongsFromDb() {
+        try {
+          const db = await openDb();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (_) {
+          return [];
         }
-
-        liveMarkerList.innerHTML = liveMarkers
-          .slice()
-          .reverse()
-          .map((m) => {
-            const badge = m.manual
-              ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px]">THỦ CÔNG</span>'
-              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">ĐỈNH ${Math.round(m.peak)}%</span>`;
-            return `
-              <div class="flex items-center justify-between gap-2 py-1 px-2 rounded hover:bg-white/5 border-b border-white/5 last:border-b-0">
-                <div>
-                  <span class="text-emerald-300 font-semibold">#${m.index}</span>
-                  <span class="text-slate-200 ml-2">${fmtMs(m.startMs)} → ${fmtMs(m.endMs)}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="text-slate-400">${((m.endMs - m.startMs) / 1000).toFixed(2)}s</span>
-                  ${badge}
-                </div>
-              </div>
-            `;
-          })
-          .join('');
       }
 
-      function detectStitch(levelPct, nowMs) {
-        if (state !== 'recording') return;
-
-        liveHistoryWindow.push({ pct: levelPct, tMs: nowMs });
-        const windowKeepMs = Math.max(2500, (stitchTemplate ? stitchTemplate.avgDurationMs * 2.5 : 1500));
-        while (liveHistoryWindow.length > 0 && nowMs - liveHistoryWindow[0].tMs > windowKeepMs) {
-          liveHistoryWindow.shift();
-        }
-
-        // Nếu đã có mẫu 1 lần may & tần suất chuẩn từ file mẫu:
-        // Đếm +1 khi mức âm vượt ngưỡng, khớp tương đối hình bao biên độ 1 lần may
-        // và tuân theo chu kỳ chờ (mặc định 4s hoặc theo mẫu/thanh trượt)
-        if (stitchTemplate) {
-          const templateIntervalMs = stitchTemplate.avgPeriodMs > 0
-            ? stitchTemplate.avgPeriodMs * 0.65
-            : 0;
-          const minIntervalMs = Math.max(cooldownSec * 1000, templateIntervalMs);
-          const inCooldown = nowMs - lastStitchEndMs < minIntervalMs;
-
-          if (levelPct >= thresholdPct) {
-            if (!activePeakEvent && !inCooldown) {
-              activePeakEvent = { startMs: nowMs, peak: levelPct, samples: [levelPct] };
-              detectorHint.textContent = `Khớp biên độ mẫu (${Math.round(levelPct)}%) · Đang xác nhận nhịp...`;
-              detectorHint.className = 'text-xs text-violet-300 mt-1';
-            } else if (activePeakEvent) {
-              if (levelPct > activePeakEvent.peak) activePeakEvent.peak = levelPct;
-              activePeakEvent.samples.push(levelPct);
-            }
-          } else if (activePeakEvent) {
-            const durMs = Math.max(40, nowMs - activePeakEvent.startMs);
-            const expectedDurMs = stitchTemplate.avgDurationMs || 400;
-            const durRatio = durMs / expectedDurMs;
-            // Kiểm tra độ dài lần may & biên độ đỉnh có khớp mẫu 1 lần may hay không
-            const durOk = durRatio >= 0.35 && durRatio <= 2.4;
-            const peakOk = activePeakEvent.peak >= Math.max(thresholdPct, stitchTemplate.avgPeakPct * 0.55);
-
-            if (durOk && peakOk) {
-              stitchCount += 1;
-              lastStitchEndMs = nowMs;
-              lastCountedAtMs = nowMs;
-              liveMarkers.push({
-                index: stitchCount,
-                startMs: activePeakEvent.startMs,
-                endMs: nowMs,
-                peak: activePeakEvent.peak,
-                manual: false
-              });
-              detectorHint.textContent = `Khớp mẫu & nhịp (${stitchTemplate.freqHz.toFixed(2)} Hz) → +1 (Tổng ${stitchCount})`;
-              detectorHint.className = 'text-xs text-emerald-300 mt-1';
-              renderLiveMarkers();
-            } else {
-              detectorHint.textContent = `Bỏ qua xung lệch nhịp mẫu (${(durMs / 1000).toFixed(2)}s vs mẫu ${(expectedDurMs / 1000).toFixed(2)}s)`;
-              detectorHint.className = 'text-xs text-amber-300 mt-1';
-            }
-            activePeakEvent = null;
-          } else if (inCooldown) {
-            const rem = Math.max(0, (minIntervalMs - (nowMs - lastStitchEndMs)) / 1000);
-            detectorHint.textContent = `Đã đếm #${stitchCount} · Chờ ${rem.toFixed(1)}s mới nghe đếm tiếp`;
-            detectorHint.className = 'text-xs text-amber-300 mt-1';
-          } else {
-            detectorHint.textContent = `Sẵn sàng nghe tiếng máy · Ngưỡng ${thresholdPct}% · Chờ ${cooldownSec.toFixed(1)}s`;
-            detectorHint.className = 'text-xs text-violet-300 mt-1';
-          }
-          return;
-        }
-
-        // Chế độ mặc định: nghe tiếng máy vượt ngưỡng -> đếm +1, sau đó chờ cooldownSec (mặc định 4s) mới nghe đếm tiếp
-        const cooldownMs = cooldownSec * 1000;
-        const inCooldown = nowMs - lastStitchEndMs < cooldownMs;
-
-        if (levelPct >= thresholdPct) {
-          if (!activePeakEvent && !inCooldown) {
-            activePeakEvent = { startMs: nowMs, peak: levelPct, samples: [levelPct] };
-            detectorHint.textContent = `Đang nghe tiếng máy (${Math.round(levelPct)}% ≥ ${thresholdPct}%)...`;
-            detectorHint.className = 'text-xs text-rose-300 mt-1';
-          } else if (activePeakEvent && levelPct > activePeakEvent.peak) {
-            activePeakEvent.peak = levelPct;
-            activePeakEvent.samples.push(levelPct);
-          }
-        } else if (activePeakEvent) {
-          const endMs = nowMs;
-          stitchCount += 1;
-          lastStitchEndMs = endMs;
-          liveMarkers.push({
-            index: stitchCount,
-            startMs: activePeakEvent.startMs,
-            endMs,
-            peak: activePeakEvent.peak,
-            manual: false
+      async function saveSongToDb(song) {
+        try {
+          const db = await openDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(song);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
           });
-          activePeakEvent = null;
-          detectorHint.textContent = `Đã đếm +1 (Tổng ${stitchCount}) · Chờ ${cooldownSec.toFixed(1)}s sau mới đếm tiếp`;
-          detectorHint.className = 'text-xs text-emerald-300 mt-1';
-          renderLiveMarkers();
-        } else if (inCooldown) {
-          const rem = Math.max(0, (cooldownMs - (nowMs - lastStitchEndMs)) / 1000);
-          detectorHint.textContent = `Đã đếm #${stitchCount} · Chờ ${rem.toFixed(1)}s nữa mới nghe đếm tiếp`;
-          detectorHint.className = 'text-xs text-amber-300 mt-1';
+        } catch (_) {}
+      }
+
+      async function deleteSongFromDb(id) {
+        try {
+          const db = await openDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (_) {}
+      }
+
+      async function init() {
+        try {
+          const savedTheme = localStorage.getItem('pinktune_theme');
+          if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+            const icon = document.getElementById('themeIcon');
+            if (icon) icon.textContent = '☀️';
+          }
+        } catch (_) {}
+
+        bindEvents();
+        updateTapAdvanceUi();
+        updateDisplayModeUi();
+
+        const stored = await getAllSongsFromDb();
+        if (stored && stored.length > 0) {
+          state.songs = stored.map(s => createSongObject(s));
         } else {
-          detectorHint.textContent = `Sẵn sàng nghe tiếng máy · Ngưỡng ${thresholdPct}% · Chờ ${cooldownSec.toFixed(1)}s`;
-          detectorHint.className = 'text-xs text-slate-400 mt-1';
+          const initialSamples = getInitialSampleSongs();
+          state.songs = initialSamples.map(s => createSongObject(s));
+          for (const s of state.songs) {
+            await saveSongToDb(s);
+          }
         }
+
+        await loadSongAtIndex(0, { autoPlay: false });
       }
 
-      btnMinusStitch.addEventListener('click', () => {
-        if (stitchCount <= 0) return;
-        stitchCount -= 1;
-        if (liveMarkers.length > 0) liveMarkers.pop();
-        renderLiveMarkers();
-      });
-
-      btnPlusStitch.addEventListener('click', () => {
-        stitchCount += 1;
-        const t = state !== 'idle' ? elapsedMs : 0;
-        liveMarkers.push({ index: stitchCount, startMs: t, endMs: t, peak: 100, manual: true });
-        renderLiveMarkers();
-      });
-
-      btnResetStitch.addEventListener('click', () => {
-        stitchCount = 0;
-        activePeakEvent = null;
-        lastStitchEndMs = -Infinity;
-        liveMarkers = [];
-        detectorHint.textContent = 'Đã đặt lại về 0';
-        detectorHint.className = 'text-xs text-slate-400 mt-1';
-        renderLiveMarkers();
-      });
-
-      thresholdRange.addEventListener('input', () => {
-        thresholdPct = Number(thresholdRange.value);
-        thresholdLabel.textContent = `${thresholdPct}%`;
-        if (state === 'idle') drawIdleWave();
-        if (sampleEnvelope.length > 0) drawSampleWave(lastSampleMarkers);
-      });
-
-      cooldownRange.addEventListener('input', () => {
-        cooldownSec = Number(cooldownRange.value);
-        cooldownLabel.textContent = `${cooldownSec.toFixed(2)}s`;
-        if (sampleEnvelope.length > 0) runSampleSimulation(false);
-      });
-
-      // --- Phân tích & chạy thử đếm trên file ghi âm mẫu ---
-      function resizeSampleCanvas() {
-        if (!sampleCanvas || samplePanel.classList.contains('hidden')) return;
-        const rect = sampleCanvas.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        sampleCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
-        sampleCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
-        drawSampleWave(lastSampleMarkers);
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
       }
-
-      window.addEventListener('resize', resizeSampleCanvas);
-
-      function drawSampleWave(markers) {
-        const w = sampleCanvas.width;
-        const h = sampleCanvas.height;
-        if (!w || !h) return;
-        sampleCtx.clearRect(0, 0, w, h);
-
-        // Vẽ các cột biên độ của file mẫu
-        const count = sampleEnvelope.length;
-        if (count > 0) {
-          const barW = Math.max(1, w / count);
-          for (let i = 0; i < count; i++) {
-            const pct = sampleEnvelope[i];
-            const bh = Math.max(2, (pct / 100) * (h * 0.85));
-            const x = i * barW;
-            const y = h - bh - h * 0.05;
-            sampleCtx.fillStyle = pct >= thresholdPct ? '#fb7185' : '#38bdf8';
-            sampleCtx.fillRect(x, y, Math.max(1, barW - 0.5), bh);
-          }
-        }
-
-        // Vạch ngưỡng hiện tại
-        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
-        sampleCtx.save();
-        sampleCtx.setLineDash([5, 5]);
-        sampleCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-        sampleCtx.lineWidth = 1.5;
-        sampleCtx.beginPath();
-        sampleCtx.moveTo(0, threshY);
-        sampleCtx.lineTo(w, threshY);
-        sampleCtx.stroke();
-        sampleCtx.restore();
-
-        // Vẽ vạch mốc thời gian đếm được trên file mẫu
-        if (Array.isArray(markers) && sampleDurationSec > 0) {
-          markers.forEach((m) => {
-            const ratio = Math.max(0, Math.min(1, (m.startMs / 1000) / sampleDurationSec));
-            const mx = ratio * w;
-            sampleCtx.strokeStyle = '#34d399';
-            sampleCtx.lineWidth = 2;
-            sampleCtx.beginPath();
-            sampleCtx.moveTo(mx, 0);
-            sampleCtx.lineTo(mx, h);
-            sampleCtx.stroke();
-          });
-        }
-      }
-
-      function runSampleSimulation(updateLiveCountToo) {
-        if (sampleEnvelope.length === 0) return;
-
-        const cooldownMs = cooldownSec * 1000;
-        let simCount = 0;
-        let activeEvt = null;
-        let lastEndMs = -Infinity;
-        const markers = [];
-
-        for (let i = 0; i < sampleEnvelope.length; i++) {
-          const pct = sampleEnvelope[i];
-          const nowMs = i * sampleStepSec * 1000;
-          const inCooldown = nowMs - lastEndMs < cooldownMs;
-
-          if (pct >= thresholdPct) {
-            if (!activeEvt && !inCooldown) {
-              activeEvt = { startMs: nowMs, peak: pct };
-            } else if (activeEvt && pct > activeEvt.peak) {
-              activeEvt.peak = pct;
-            }
-          } else if (activeEvt) {
-            simCount += 1;
-            lastEndMs = nowMs;
-            markers.push({
-              index: simCount,
-              startMs: activeEvt.startMs,
-              endMs: nowMs,
-              peak: activeEvt.peak
-            });
-            activeEvt = null;
-          }
-        }
-
-        if (activeEvt) {
-          const endMs = sampleDurationSec * 1000;
-          simCount += 1;
-          markers.push({
-            index: simCount,
-            startMs: activeEvt.startMs,
-            endMs,
-            peak: activeEvt.peak
-          });
-        }
-
-        lastSampleMarkers = markers;
-        drawSampleWave(markers);
-
-        if (updateLiveCountToo) {
-          stitchCount = simCount;
-          liveMarkers = markers.map((m) => ({ ...m, manual: false }));
-          lastStitchEndMs = markers.length > 0 ? markers[markers.length - 1].endMs : -Infinity;
-          activePeakEvent = null;
-          renderLiveMarkers();
-          detectorHint.textContent = `Đã áp dụng ${simCount} lần may từ file mẫu`;
-          detectorHint.className = 'text-xs text-emerald-300 mt-1';
-        }
-
-        const markerText =
-          markers.length === 0
-            ? 'Không có nhịp nào vượt ngưỡng hiện tại. Hãy hạ ngưỡng hoặc kiểm tra lại mức âm thanh.'
-            : markers
-                .map(
-                  (m) =>
-                    `<div class="flex justify-between py-0.5 border-b border-white/5 last:border-b-0">
-                      <span class="text-emerald-300">#${m.index} · ${fmtMs(m.startMs)} → ${fmtMs(m.endMs)}</span>
-                      <span class="text-slate-400">Đỉnh ${Math.round(m.peak)}% (${((m.endMs - m.startMs) / 1000).toFixed(2)}s)</span>
-                    </div>`
-                )
-                .join('');
-
-        sampleResultBox.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span>Kết quả chạy thử: <strong class="text-emerald-300 text-sm">${simCount} lần may</strong></span>
-            <span class="text-slate-400">Ngưỡng ${thresholdPct}% · Nghỉ ${cooldownSec.toFixed(2)}s</span>
-          </div>
-          <div class="max-h-32 overflow-y-auto space-y-1">${markerText}</div>
-        `;
-      }
-
-      async function analyzeSampleFile(file) {
-        if (!file) return;
-        try {
-          if (sampleObjectUrl) {
-            try { URL.revokeObjectURL(sampleObjectUrl); } catch (_) {}
-          }
-          sampleObjectUrl = URL.createObjectURL(file);
-          sampleAudioPlayer.src = sampleObjectUrl;
-
-          sampleFileName.textContent = file.name;
-          samplePanel.classList.remove('hidden');
-          sampleStatsText.textContent = 'Đang phân tích sóng âm...';
-          sampleResultBox.textContent = 'Đang giải mã file âm thanh để tính biên độ...';
-
-          const arrayBuf = await file.arrayBuffer();
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          const decodeCtx = new Ctx();
-          let audioBuffer = null;
-          try {
-            audioBuffer = await new Promise((resolve, reject) => {
-              decodeCtx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
-            });
-          } finally {
-            if (typeof decodeCtx.close === 'function') {
-              try { await decodeCtx.close(); } catch (_) {}
-            }
-          }
-
-          sampleDurationSec = audioBuffer.duration || 0;
-          sampleStepSec = 0.05;
-          const totalSteps = Math.max(1, Math.ceil(sampleDurationSec / sampleStepSec));
-          const channelData = audioBuffer.getChannelData(0);
-          const samplesPerStep = Math.max(1, Math.floor(channelData.length / totalSteps));
-
-          const env = [];
-          let sumPct = 0;
-          let maxPct = 0;
-
-          for (let s = 0; s < totalSteps; s++) {
-            const start = s * samplesPerStep;
-            const end = Math.min(channelData.length, start + samplesPerStep);
-            let sq = 0;
-            let count = 0;
-            for (let i = start; i < end; i++) {
-              const v = channelData[i];
-              sq += v * v;
-              count++;
-            }
-            const rms = count > 0 ? Math.sqrt(sq / count) : 0;
-            const pct = Math.max(0, Math.min(100, Math.round((rms / 0.35) * 100)));
-            env.push(pct);
-            sumPct += pct;
-            if (pct > maxPct) maxPct = pct;
-          }
-
-          sampleEnvelope = env;
-          sampleAvgPct = env.length > 0 ? Math.round(sumPct / env.length) : 0;
-          samplePeakPct = maxPct;
-          sampleStatsText.textContent = `Dài ${sampleDurationSec.toFixed(1)}s · TB ${sampleAvgPct}% · Đỉnh ${samplePeakPct}%`;
-
-          resizeSampleCanvas();
-          runSampleSimulation(false);
-        } catch (_) {
-          sampleStatsText.textContent = 'Không giải mã được sóng âm file';
-          sampleResultBox.textContent =
-            'File vẫn có thể phát qua trình phát ở trên, nhưng trình duyệt không đọc được dữ liệu PCM để vẽ biểu đồ.';
-        }
-      }
-
-      sampleFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) {
-          analyzeSampleFile(file);
-        }
-      });
-
-      async function toggleRecordSample() {
-        if (state !== 'idle') {
-          showNotice('Đang ghi âm chính', 'Hãy dừng lượt ghi âm chính trước khi ghi âm mẫu trực tiếp.');
-          return;
-        }
-
-        if (!isRecordingSample) {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-            showNotice('Không hỗ trợ ghi âm mẫu', 'Trình duyệt không hỗ trợ ghi âm trực tiếp.');
-            return;
-          }
-          try {
-            hideNotice();
-            const audioConstraint = micSelect.value
-              ? { deviceId: { exact: micSelect.value }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-              : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-            sampleStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
-            const mime = pickMimeType();
-            const ext = extFromMime(mime);
-            sampleChunks = [];
-            sampleRecorder = mime ? new MediaRecorder(sampleStream, { mimeType: mime }) : new MediaRecorder(sampleStream);
-
-            sampleRecorder.ondataavailable = (ev) => {
-              if (ev.data && ev.data.size > 0) {
-                sampleChunks.push(ev.data);
-              }
-            };
-
-            sampleRecorder.onstop = async () => {
-              const finalMime = sampleRecorder.mimeType || mime || 'audio/webm';
-              const blob = new Blob(sampleChunks, { type: finalMime });
-              if (sampleStream) {
-                sampleStream.getTracks().forEach((t) => {
-                  try { t.stop(); } catch (_) {}
-                });
-                sampleStream = null;
-              }
-              isRecordingSample = false;
-              btnRecordSample.textContent = 'Ghi âm mẫu trực tiếp';
-              btnRecordSample.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 transition cursor-pointer';
-
-              if (blob.size > 0) {
-                const sampleFile = new File([blob], `mau-ghi-am.${ext}`, { type: finalMime });
-                await analyzeSampleFile(sampleFile);
-              }
-            };
-
-            sampleRecorder.start(200);
-            isRecordingSample = true;
-            samplePanel.classList.remove('hidden');
-            sampleFileName.textContent = 'Đang ghi âm mẫu trực tiếp...';
-            sampleStatsText.textContent = 'Hãy may vài nhịp mẫu rồi bấm Dừng ghi mẫu';
-            btnRecordSample.textContent = 'Dừng ghi mẫu';
-            btnRecordSample.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white border border-rose-400 transition cursor-pointer';
-          } catch (_) {
-            if (sampleStream) {
-              sampleStream.getTracks().forEach((t) => {
-                try { t.stop(); } catch (_) {}
-              });
-              sampleStream = null;
-            }
-            isRecordingSample = false;
-            btnRecordSample.textContent = 'Ghi âm mẫu trực tiếp';
-            showNotice('Không thể ghi âm mẫu', 'Vui lòng kiểm tra quyền Micro trên trình duyệt.');
-          }
-        } else if (sampleRecorder && sampleRecorder.state !== 'inactive') {
-          try {
-            sampleRecorder.stop();
-          } catch (_) {}
-        }
-      }
-
-      btnRecordSample.addEventListener('click', toggleRecordSample);
-
-      function learnTemplateFromSampleEnvelope() {
-        if (sampleEnvelope.length === 0) {
-          showNotice('Chưa có dữ liệu mẫu', 'Hãy chọn hoặc ghi âm mẫu trực tiếp trước khi học mẫu 1 lần may.');
-          return;
-        }
-
-        const events = [];
-        let cur = null;
-        for (let i = 0; i < sampleEnvelope.length; i++) {
-          const pct = sampleEnvelope[i];
-          const tMs = i * sampleStepSec * 1000;
-          if (pct >= thresholdPct) {
-            if (!cur) {
-              cur = { startMs: tMs, endMs: tMs, peak: pct, values: [pct] };
-            } else {
-              cur.endMs = tMs;
-              if (pct > cur.peak) cur.peak = pct;
-              cur.values.push(pct);
-            }
-          } else if (cur) {
-            cur.endMs = Math.max(cur.startMs + sampleStepSec * 1000, tMs);
-            events.push(cur);
-            cur = null;
-          }
-        }
-        if (cur) {
-          cur.endMs = Math.max(cur.startMs + sampleStepSec * 1000, sampleDurationSec * 1000);
-          events.push(cur);
-        }
-
-        if (events.length === 0) {
-          showNotice('Không tìm thấy nhịp mẫu', 'Không có đoạn nào vượt ngưỡng hiện tại. Hãy hạ ngưỡng hoặc ghi âm mẫu rõ hơn.');
-          return;
-        }
-
-        const durations = events.map((ev) => Math.max(60, ev.endMs - ev.startMs));
-        const avgDurationMs = durations.reduce((a, b) => a + b, 0) / durations.length;
-        const avgPeakPct = events.reduce((a, b) => a + b.peak, 0) / events.length;
-
-        let avgPeriodMs = avgDurationMs * 1.3;
-        if (events.length >= 2) {
-          const periods = [];
-          for (let i = 1; i < events.length; i++) {
-            periods.push(Math.max(120, events[i].startMs - events[i - 1].startMs));
-          }
-          avgPeriodMs = periods.reduce((a, b) => a + b, 0) / periods.length;
-        }
-        const freqHz = 1000 / Math.max(120, avgPeriodMs);
-
-        const firstEv = events[0];
-        const rawSlice = firstEv.values.length > 0 ? firstEv.values : [firstEv.peak];
-        const profileShape = [];
-        const shapePoints = 12;
-        for (let p = 0; p < shapePoints; p++) {
-          const idx = Math.min(rawSlice.length - 1, Math.floor((p / shapePoints) * rawSlice.length));
-          profileShape.push(Number((rawSlice[idx] / Math.max(1, firstEv.peak)).toFixed(2)));
-        }
-
-        stitchTemplate = {
-          avgDurationMs,
-          avgPeriodMs,
-          freqHz,
-          avgPeakPct,
-          profileShape,
-          sourceLabel: sampleFileName.textContent || 'Mẫu ghi âm'
-        };
-
-        const suggestedCooldown = Number(Math.max(0.2, Math.min(2.0, (avgPeriodMs * 0.65) / 1000)).toFixed(2));
-        cooldownSec = suggestedCooldown;
-        cooldownRange.value = String(suggestedCooldown);
-        cooldownLabel.textContent = `${suggestedCooldown.toFixed(2)}s`;
-
-        templateSummaryBox.classList.remove('hidden');
-        templateSummaryBox.innerHTML = `
-          <div><strong>Đã học mẫu 1 lần may từ:</strong> ${escapeHtml(stitchTemplate.sourceLabel)} (${events.length} nhịp mẫu)</div>
-          <div class="mt-1 text-slate-200">
-            1 lần may ~ <strong>${(avgDurationMs / 1000).toFixed(2)}s</strong> · Đỉnh TB ~ <strong>${Math.round(avgPeakPct)}%</strong> ·
-            Chu kỳ ~ <strong>${(avgPeriodMs / 1000).toFixed(2)}s</strong> (Tần suất ~ <strong>${freqHz.toFixed(2)} lần/s</strong>)
-          </div>
-          <div class="mt-1 text-emerald-300">
-            Khi bấm <strong>Ghi âm</strong>, hệ thống sẽ tự đếm <strong>+1</strong> mỗi khi âm thanh khớp biên độ mẫu và đúng tần suất nhịp này.
-          </div>
-        `;
-
-        detectorHint.textContent = `Đã nạp mẫu: ~${freqHz.toFixed(2)} lần/s · Ngưỡng ${thresholdPct}%`;
-        detectorHint.className = 'text-xs text-violet-300 mt-1';
-      }
-
-      btnLearnTemplateFromSample.addEventListener('click', learnTemplateFromSampleEnvelope);
-
-      btnTestCountSample.addEventListener('click', () => {
-        if (sampleEnvelope.length === 0) {
-          showNotice('Chưa có dữ liệu file mẫu', 'Hãy chọn file âm thanh mẫu trước khi chạy thử đếm.');
-          return;
-        }
-        runSampleSimulation(true);
-      });
-
-      btnClearSample.addEventListener('click', () => {
-        sampleAudioPlayer.pause();
-        sampleAudioPlayer.removeAttribute('src');
-        if (sampleObjectUrl) {
-          try { URL.revokeObjectURL(sampleObjectUrl); } catch (_) {}
-          sampleObjectUrl = null;
-        }
-        sampleEnvelope = [];
-        lastSampleMarkers = [];
-        stitchTemplate = null;
-        liveHistoryWindow = [];
-        templateSummaryBox.classList.add('hidden');
-        samplePanel.classList.add('hidden');
-        sampleResultBox.textContent =
-          'Nhấn Chạy thử đếm file để kiểm tra số lần may phát hiện được với ngưỡng và thời gian nghỉ hiện tại.';
-      });
-
-      // --- Điều khiển trạng thái nút & bộ đếm giờ ---
-      function updateButtons() {
-        if (state === 'idle') {
-          btnRecord.disabled = false;
-          btnPause.disabled = true;
-          btnPause.textContent = 'Tạm dừng';
-          btnStop.disabled = true;
-          btnCalibrate.disabled = false;
-          recDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
-          recStatusText.textContent = 'Sẵn sàng';
-          recStatusText.className = 'text-xs sm:text-sm font-medium text-slate-300';
-        } else if (state === 'recording') {
-          btnRecord.disabled = true;
-          btnPause.disabled = false;
-          btnPause.textContent = 'Tạm dừng';
-          btnStop.disabled = false;
-          btnCalibrate.disabled = true;
-          recDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse';
-          recStatusText.textContent = 'Đang ghi âm & đếm...';
-          recStatusText.className = 'text-xs sm:text-sm font-medium text-rose-300';
-        } else if (state === 'paused') {
-          btnRecord.disabled = true;
-          btnPause.disabled = false;
-          btnPause.textContent = 'Tiếp tục';
-          btnStop.disabled = false;
-          btnCalibrate.disabled = true;
-          recDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-          recStatusText.textContent = 'Đã tạm dừng';
-          recStatusText.className = 'text-xs sm:text-sm font-medium text-amber-300';
-        }
-      }
-
-      function startTimer() {
-        clearInterval(timerId);
-        startPerf = performance.now();
-        pausedTotalMs = 0;
-        pauseAtPerf = 0;
-        elapsedMs = 0;
-        timerText.textContent = fmtMs(0);
-
-        timerId = setInterval(() => {
-          if (state === 'recording') {
-            elapsedMs = Math.max(0, performance.now() - startPerf - pausedTotalMs);
-            timerText.textContent = fmtMs(elapsedMs);
-          }
-        }, 30);
-      }
-
-      function stopTimer() {
-        clearInterval(timerId);
-        timerId = null;
-      }
-
-      function pickMimeType() {
-        if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
-          return '';
-        }
-        const candidates = [
-          'audio/webm;codecs=opus',
-          'audio/webm',
-          'audio/ogg;codecs=opus',
-          'audio/mp4',
-          'audio/aac'
-        ];
-        for (let i = 0; i < candidates.length; i++) {
-          if (MediaRecorder.isTypeSupported(candidates[i])) {
-            return candidates[i];
-          }
-        }
-        return '';
-      }
-
-      function extFromMime(mime) {
-        if (!mime) return 'webm';
-        if (mime.includes('ogg')) return 'ogg';
-        if (mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')) return 'mp4';
-        return 'webm';
-      }
-
-      // --- Vẽ sóng âm trực tiếp ---
-      function drawLiveWave() {
-        if (!analyser || !freqArr || !timeArr) return;
-        const w = waveCanvas.width;
-        const h = waveCanvas.height;
-
-        analyser.getByteTimeDomainData(timeArr);
-        analyser.getByteFrequencyData(freqArr);
-
-        let sumSq = 0;
-        for (let i = 0; i < timeArr.length; i++) {
-          const norm = (timeArr[i] - 128) / 128;
-          sumSq += norm * norm;
-        }
-        const rms = Math.sqrt(sumSq / timeArr.length);
-        const pct = Math.min(100, Math.round((rms / 0.16) * 100));
-        setLevelUI(pct);
-
-        if (state === 'recording') {
-          detectStitch(pct, elapsedMs);
-        }
-
-        waveCtx.clearRect(0, 0, w, h);
-
-        // Vẽ phổ tần số dạng cột mờ phía sau
-        const barCount = Math.min(64, freqArr.length);
-        const barW = w / barCount;
-        for (let i = 0; i < barCount; i++) {
-          const v = freqArr[i] / 255;
-          const bh = v * h * 0.75;
-          waveCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-          waveCtx.fillRect(i * barW + 1, h - bh, Math.max(1, barW - 2), bh);
-        }
-
-        // Vẽ dao động thời gian thực
-        waveCtx.strokeStyle = state === 'recording' ? '#fb7185' : '#94a3b8';
-        waveCtx.lineWidth = 2;
-        waveCtx.beginPath();
-        for (let i = 0; i < timeArr.length; i++) {
-          const x = (i / (timeArr.length - 1)) * w;
-          const y = (timeArr[i] / 255) * h;
-          if (i === 0) waveCtx.moveTo(x, y);
-          else waveCtx.lineTo(x, y);
-        }
-        waveCtx.stroke();
-
-        // Vẽ vạch ngưỡng kích hoạt
-        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
-        waveCtx.save();
-        waveCtx.setLineDash([6, 6]);
-        waveCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-        waveCtx.lineWidth = 1.5;
-        waveCtx.beginPath();
-        waveCtx.moveTo(0, threshY);
-        waveCtx.lineTo(w, threshY);
-        waveCtx.stroke();
-        waveCtx.restore();
-
-        rafId = requestAnimationFrame(drawLiveWave);
-      }
-
-      // --- Bắt đầu, tạm dừng, dừng ghi âm ---
-      async function startRecording() {
-        if (state !== 'idle') return;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showNotice('Trình duyệt không hỗ trợ ghi âm', 'Vui lòng dùng trình duyệt hiện đại qua HTTPS hoặc localhost.');
-          return;
-        }
-        if (typeof MediaRecorder === 'undefined') {
-          showNotice('Thiếu MediaRecorder', 'Trình duyệt hiện tại không hỗ trợ ghi âm MediaRecorder.');
-          return;
-        }
-
-        hideNotice();
-
-        // Tự động chuyển sang lượt đếm mới khi bắt đầu ghi âm trực tiếp
-        stitchCount = 0;
-        activePeakEvent = null;
-        lastStitchEndMs = -Infinity;
-        lastCountedAtMs = -Infinity;
-        liveMarkers = [];
-        liveHistoryWindow = [];
-        renderLiveMarkers();
-        detectorHint.textContent = stitchTemplate
-          ? `Đã chuyển sang đếm theo mẫu (~${stitchTemplate.freqHz.toFixed(2)} lần/s)`
-          : `Đang đếm tự động · Ngưỡng ${thresholdPct}% · Nghỉ ${cooldownSec.toFixed(2)}s`;
-        detectorHint.className = 'text-xs text-emerald-300 mt-1';
-
-        try {
-          const preferredConstraint = micSelect.value
-            ? { deviceId: { ideal: micSelect.value }, echoCancellation: true, noiseSuppression: false, autoGainControl: true }
-            : { echoCancellation: true, noiseSuppression: false, autoGainControl: true };
-
-          try {
-            micStream = await navigator.mediaDevices.getUserMedia({ audio: preferredConstraint });
-          } catch (_) {
-            // Dự phòng dùng audio: true nếu thiết bị không hỗ trợ tùy chọn nâng cao
-            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          }
-
-          await scanMicrophones(false);
-
-          const mime = pickMimeType();
-          extName = extFromMime(mime);
-          chunks = [];
-
-          try {
-            recorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
-          } catch (_) {
-            recorder = new MediaRecorder(micStream);
-          }
-
-          recorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) {
-              chunks.push(ev.data);
-            }
-          };
-
-          recorder.onstop = () => {
-            const finalMime = recorder.mimeType || mime || 'audio/webm';
-            const blob = new Blob(chunks, { type: finalMime });
-            const url = URL.createObjectURL(blob);
-            const finalDurationMs = elapsedMs;
-            const finalStitch = stitchCount;
-            const finalMarkers = liveMarkers.slice();
-
-            if (blob.size > 0) {
-              recSeq += 1;
-              recordings.unshift({
-                id: `rec-${Date.now()}-${recSeq}`,
-                name: `Bản ghi #${recSeq}`,
-                url,
-                ext: extFromMime(finalMime),
-                durationMs: finalDurationMs,
-                stitchCount: finalStitch,
-                markers: finalMarkers,
-                createdAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-              });
-              renderRecordings();
-            }
-
-            if (micStream) {
-              micStream.getTracks().forEach((t) => {
-                try { t.stop(); } catch (_) {}
-              });
-              micStream = null;
-            }
-            stopAnalyser();
-            stopTimer();
-            state = 'idle';
-            updateButtons();
-            resizeCanvas();
-          };
-
-          recorder.start(200);
-          state = 'recording';
-          updateButtons();
-          setupAnalyser(micStream);
-          startTimer();
-          drawLiveWave();
-        } catch (err) {
-          if (micStream) {
-            micStream.getTracks().forEach((t) => {
-              try { t.stop(); } catch (_) {}
-            });
-            micStream = null;
-          }
-          stopAnalyser();
-          state = 'idle';
-          updateButtons();
-          showNotice(
-            'Không thể truy cập micro',
-            err && err.name === 'NotAllowedError'
-              ? 'Bạn đã từ chối quyền Micro. Hãy cấp quyền Micro trên trình duyệt và thử lại.'
-              : 'Kiểm tra kết nối micro hoặc mở trang ở tab trình duyệt riêng.'
-          );
-        }
-      }
-
-      function pauseOrResumeRecording() {
-        if (!recorder) return;
-        if (state === 'recording' && recorder.state === 'recording') {
-          try {
-            recorder.pause();
-            pauseAtPerf = performance.now();
-            state = 'paused';
-            activePeakEvent = null;
-            updateButtons();
-          } catch (_) {}
-        } else if (state === 'paused' && recorder.state === 'paused') {
-          try {
-            recorder.resume();
-            if (pauseAtPerf > 0) {
-              pausedTotalMs += performance.now() - pauseAtPerf;
-              pauseAtPerf = 0;
-            }
-            state = 'recording';
-            updateButtons();
-            drawLiveWave();
-          } catch (_) {}
-        }
-      }
-
-      function stopRecording() {
-        if (!recorder || state === 'idle') return;
-        if (activePeakEvent) {
-          stitchCount += 1;
-          liveMarkers.push({
-            index: stitchCount,
-            startMs: activePeakEvent.startMs,
-            endMs: elapsedMs,
-            peak: activePeakEvent.peak,
-            manual: false
-          });
-          activePeakEvent = null;
-          renderLiveMarkers();
-        }
-        try {
-          if (recorder.state !== 'inactive') {
-            recorder.stop();
-          }
-        } catch (_) {
-          state = 'idle';
-          updateButtons();
-        }
-      }
-
-      btnRecord.addEventListener('click', startRecording);
-      btnPause.addEventListener('click', pauseOrResumeRecording);
-      btnStop.addEventListener('click', stopRecording);
-
-      // --- Đo ồn nền 3 giây ---
-      async function calibrateNoise() {
-        if (state !== 'idle') return;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showNotice('Không hỗ trợ đo ồn nền', 'Trình duyệt không hỗ trợ truy cập micro.');
-          return;
-        }
-
-        btnCalibrate.disabled = true;
-        btnRecord.disabled = true;
-        noiseInfoText.textContent = 'Đang đo ồn nền (3s)...';
-
-        let tempStream = null;
-        let tempCtx = null;
-        try {
-          const audioConstraint = micSelect.value ? { deviceId: { exact: micSelect.value } } : true;
-          tempStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          tempCtx = new Ctx();
-          const src = tempCtx.createMediaStreamSource(tempStream);
-          const an = tempCtx.createAnalyser();
-          an.fftSize = 256;
-          src.connect(an);
-
-          const buf = new Uint8Array(an.fftSize);
-          const samples = [];
-          const t0 = performance.now();
-
-          while (performance.now() - t0 < 3000) {
-            an.getByteTimeDomainData(buf);
-            let sq = 0;
-            for (let i = 0; i < buf.length; i++) {
-              const n = (buf[i] - 128) / 128;
-              sq += n * n;
-            }
-            const pct = Math.min(100, Math.round((Math.sqrt(sq / buf.length) / 0.35) * 100));
-            samples.push(pct);
-            await new Promise((r) => setTimeout(r, 80));
-          }
-
-          const avg = samples.length > 0 ? Math.round(samples.reduce((a, b) => a + b, 0) / samples.length) : 0;
-          const suggested = Math.max(10, Math.min(90, avg + 18));
-          thresholdPct = suggested;
-          thresholdRange.value = String(suggested);
-          thresholdLabel.textContent = `${suggested}%`;
-          noiseInfoText.textContent = `Ồn nền ~${avg}% → Ngưỡng ${suggested}%`;
-          drawIdleWave();
-        } catch (_) {
-          noiseInfoText.textContent = 'Ồn nền: lỗi đo';
-          showNotice('Không thể đo ồn nền', 'Vui lòng cấp quyền Micro để đo tiếng ồn nền.');
-        } finally {
-          if (tempStream) {
-            tempStream.getTracks().forEach((t) => {
-              try { t.stop(); } catch (_) {}
-            });
-          }
-          if (tempCtx && typeof tempCtx.close === 'function') {
-            try { await tempCtx.close(); } catch (_) {}
-          }
-          if (state === 'idle') {
-            btnCalibrate.disabled = false;
-            btnRecord.disabled = false;
-          }
-        }
-      }
-
-      btnCalibrate.addEventListener('click', calibrateNoise);
-
-      // --- Danh sách bản ghi trong phiên ---
-      function stopPlayingCurrent() {
-        if (activeAudio) {
-          try {
-            activeAudio.pause();
-            activeAudio.currentTime = 0;
-          } catch (_) {}
-          activeAudio = null;
-        }
-        if (activePlayBtn) {
-          activePlayBtn.textContent = 'Phát';
-          activePlayBtn = null;
-        }
-      }
-
-      function renderRecordings() {
-        recCountBadge.textContent = String(recordings.length);
-        if (recordings.length === 0) {
-          emptyRecBox.classList.remove('hidden');
-          btnClearAll.classList.add('hidden');
-          recList.innerHTML = '';
-          return;
-        }
-
-        emptyRecBox.classList.add('hidden');
-        btnClearAll.classList.remove('hidden');
-
-        recList.innerHTML = recordings
-          .map((rec) => {
-            const markersHtml =
-              rec.markers && rec.markers.length > 0
-                ? rec.markers
-                    .map(
-                      (m) =>
-                        `<button type="button" data-seek="${(m.startMs / 1000).toFixed(2)}" data-rec="${rec.id}" class="seek-btn px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/25 text-[11px] font-mono cursor-pointer">#${m.index} · ${fmtMs(m.startMs)}</button>`
-                    )
-                    .join('')
-                : '<span class="text-xs text-slate-500">Không có mốc tự động</span>';
-
-            return `
-              <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3" data-id="${rec.id}">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <p class="font-semibold text-white">${escapeHtml(rec.name)} <span class="text-xs font-normal text-slate-400">(${rec.createdAt})</span></p>
-                    <p class="text-xs font-mono text-slate-400 mt-0.5">Thời lượng ${fmtMs(rec.durationMs)} · <strong class="text-emerald-300">${rec.stitchCount} lần may</strong></p>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" class="play-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 cursor-pointer">Phát</button>
-                    <a href="${rec.url}" download="${escapeHtml(rec.name)}.${rec.ext}" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/30">Tải về</a>
-                    <button type="button" class="del-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 cursor-pointer">Xóa</button>
-                  </div>
-                </div>
-                <audio src="${rec.url}" controls preload="metadata" class="w-full h-10 rounded-xl rec-audio"></audio>
-                <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-                  <span class="text-xs text-slate-400 mr-1">Mốc:</span>
-                  ${markersHtml}
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      }
-
-      recList.addEventListener('click', (e) => {
-        const card = e.target.closest('[data-id]');
-        if (!card) return;
-        const id = card.getAttribute('data-id');
-        const rec = recordings.find((r) => r.id === id);
-        const audioEl = card.querySelector('.rec-audio');
-        if (!rec || !audioEl) return;
-
-        if (e.target.closest('.play-btn')) {
-          const btn = e.target.closest('.play-btn');
-          if (activeAudio === audioEl && !audioEl.paused) {
-            audioEl.pause();
-            btn.textContent = 'Phát';
-            activePlayBtn = null;
-          } else {
-            stopPlayingCurrent();
-            activeAudio = audioEl;
-            activePlayBtn = btn;
-            btn.textContent = 'Dừng';
-            audioEl.onended = () => {
-              btn.textContent = 'Phát';
-              activeAudio = null;
-              activePlayBtn = null;
-            };
-            audioEl.play().catch(() => {});
-          }
-          return;
-        }
-
-        if (e.target.closest('.seek-btn')) {
-          const seekBtn = e.target.closest('.seek-btn');
-          const sec = Number(seekBtn.getAttribute('data-seek')) || 0;
-          const playBtn = card.querySelector('.play-btn');
-          if (activeAudio && activeAudio !== audioEl) {
-            stopPlayingCurrent();
-          }
-          activeAudio = audioEl;
-          activePlayBtn = playBtn;
-          audioEl.currentTime = sec;
-          if (playBtn) playBtn.textContent = 'Dừng';
-          audioEl.onended = () => {
-            if (playBtn) playBtn.textContent = 'Phát';
-            activeAudio = null;
-            activePlayBtn = null;
-          };
-          audioEl.play().catch(() => {});
-          return;
-        }
-
-        if (e.target.closest('.del-btn')) {
-          if (activeAudio === audioEl) stopPlayingCurrent();
-          try { URL.revokeObjectURL(rec.url); } catch (_) {}
-          recordings = recordings.filter((r) => r.id !== id);
-          renderRecordings();
-        }
-      });
-
-      btnClearAll.addEventListener('click', () => {
-        stopPlayingCurrent();
-        recordings.forEach((r) => {
-          try { URL.revokeObjectURL(r.url); } catch (_) {}
-        });
-        recordings = [];
-        renderRecordings();
-      });
-
-      // --- Khởi chạy ---
-      resizeCanvas();
-      updateButtons();
-      renderLiveMarkers();
-      renderRecordings();
-      scanMicrophones(false);
     })();
   </script>
 </body>

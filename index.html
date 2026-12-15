@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ghi Âm &amp; Đếm Lần May Trực Tiếp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090b10',
+            surface: '#11151f',
+            surfaceElev: '#181e2c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Thanh cuộn tinh tế */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    /* Thanh trượt tùy chỉnh */
+    input[type="range"].range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+      cursor: pointer;
+    }
+    input[type="range"].range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #f43f5e;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].range-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #f43f5e;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-rose-500/30">
+  <div class="w-full max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+    <!-- Đầu trang & Chọn micro -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surfaceElev border border-white/10 text-xs font-medium text-slate-300 mb-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Ghi âm trực tiếp &amp; Đếm nhịp / lần may</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          Ghi Âm &amp; Đếm Lần May
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">
+          Thu âm trực tiếp, tự động đếm số lần may theo ngưỡng âm thanh và lưu mốc thời gian.
+        </p>
+      </div>
+
+      <!-- Khu vực chọn & quét micro -->
+      <div class="w-full md:w-80 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <label for="micSelect" class="text-xs font-medium text-slate-300">Thiết bị micro</label>
+          <button
+            id="scanMicBtn"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 transition cursor-pointer"
+          >
+            Quét micro
+          </button>
+        </div>
+        <select
+          id="micSelect"
+          class="w-full bg-surfaceElev text-slate-100 text-sm rounded-xl border border-white/15 focus:border-rose-500 focus:outline-none px-3 py-2.5"
+        >
+          <option value="">Micro mặc định của hệ thống</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Hộp thông báo / hướng dẫn khi gặp lỗi quyền hoặc trình duyệt -->
+    <div id="noticeBox" class="hidden mb-5 rounded-2xl border p-4 bg-amber-500/10 border-amber-400/30 text-amber-100">
+      <div class="flex items-start justify-between gap-3">
+        <div class="text-sm leading-relaxed">
+          <p id="noticeTitle" class="font-semibold"></p>
+          <p id="noticeDesc" class="text-slate-200/90 mt-0.5"></p>
+        </div>
+        <button
+          id="closeNoticeBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-xs bg-white/10 hover:bg-white/20 text-white shrink-0 cursor-pointer"
+        >
+          Đóng
+        </button>
+      </div>
+    </div>
+
+    <!-- Khối ghi âm & sóng âm -->
+    <section class="bg-surface border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surfaceElev border border-white/10">
+          <span id="recDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+          <span id="recStatusText" class="text-xs sm:text-sm font-medium text-slate-300">Sẵn sàng</span>
+        </div>
+
+        <div id="timerText" class="font-mono text-2xl sm:text-3xl font-bold text-white tabular-nums">
+          00:00.00
+        </div>
+      </div>
+
+      <!-- Canvas sóng âm trực tiếp -->
+      <div class="rounded-2xl bg-obsidian border border-white/10 overflow-hidden mb-4">
+        <div class="w-full h-40 sm:h-48 relative">
+          <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Thanh mức âm thanh -->
+        <div class="px-4 py-2.5 bg-surfaceElev/80 border-t border-white/10 flex items-center gap-3">
+          <span class="text-xs font-mono text-slate-400 shrink-0">Mức âm</span>
+          <div class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div
+              id="levelBar"
+              class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-[width] duration-75"
+            ></div>
+          </div>
+          <span id="levelText" class="text-xs font-mono text-slate-300 w-10 text-right tabular-nums">0%</span>
+        </div>
+      </div>
+
+      <!-- Các nút điều khiển ghi âm -->
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button
+          id="btnRecord"
+          type="button"
+          class="w-full sm:w-auto min-w-[160px] px-5 py-3 rounded-2xl font-semibold text-white bg-rose-600 hover:bg-rose-500 active:scale-[0.98] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Ghi âm
+        </button>
+
+        <button
+          id="btnPause"
+          type="button"
+          disabled
+          class="w-full sm:w-auto min-w-[150px] px-5 py-3 rounded-2xl font-semibold text-slate-100 bg-surfaceElev hover:bg-slate-700 active:scale-[0.98] border border-white/15 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+        >
+          Tạm dừng
+        </button>
+
+        <button
+          id="btnStop"
+          type="button"
+          disabled
+          class="w-full sm:w-auto min-w-[150px] px-5 py-3 rounded-2xl font-semibold text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-[0.98] border border-emerald-400/30 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+        >
+          Dừng &amp; Lưu
+        </button>
+
+        <button
+          id="btnMonitorMic"
+          type="button"
+          class="w-full sm:w-auto px-4 py-3 rounded-2xl font-medium text-xs sm:text-sm text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 transition cursor-pointer"
+        >
+          Nghe thử mic: Tắt
+        </button>
+      </div>
+    </section>
+
+    <!-- Khối tự động đếm số lần may & mốc thời gian -->
+    <section class="bg-surface border border-white/10 rounded-3xl p-5 sm:p-6 shadow-xl mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-lg font-semibold text-white">Đếm số lần may &amp; mốc thời gian</h2>
+        <button
+          id="btnCalibrate"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Đo ồn nền (3s)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <!-- Bộ đếm lớn + nút +1 / -1 / Đặt lại -->
+        <div class="md:col-span-5 bg-obsidian/80 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-mono uppercase text-slate-400">Số lần may</p>
+            <p id="stitchCountText" class="font-mono text-4xl font-bold text-emerald-300 tabular-nums mt-1">0</p>
+            <p id="detectorHint" class="text-xs text-slate-400 mt-1">Chờ âm thanh vượt ngưỡng</p>
+          </div>
+
+          <div class="flex flex-col gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button
+                id="btnMinusStitch"
+                type="button"
+                class="w-10 h-10 rounded-xl bg-surfaceElev hover:bg-slate-700 border border-white/15 font-bold text-slate-200 cursor-pointer"
+                aria-label="Giảm 1 lần may"
+              >
+                -1
+              </button>
+              <button
+                id="btnPlusStitch"
+                type="button"
+                class="w-10 h-10 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 font-bold text-emerald-300 cursor-pointer"
+                aria-label="Tăng 1 lần may"
+              >
+                +1
+              </button>
+            </div>
+            <button
+              id="btnResetStitch"
+              type="button"
+              class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/15 text-xs font-medium text-slate-300 hover:text-rose-300 border border-white/10 cursor-pointer"
+            >
+              Đặt lại 0
+            </button>
+          </div>
+        </div>
+
+        <!-- Thanh trượt ngưỡng & thời gian nghỉ -->
+        <div class="md:col-span-7 space-y-4">
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="thresholdRange" class="font-medium text-slate-300">Ngưỡng kích hoạt âm thanh</label>
+              <span id="thresholdLabel" class="font-mono font-semibold text-amber-300">35%</span>
+            </div>
+            <input
+              id="thresholdRange"
+              type="range"
+              min="5"
+              max="95"
+              step="1"
+              value="35"
+              class="range-slider w-full"
+            />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="cooldownRange" class="font-medium text-slate-300">Thời gian nghỉ / chu kỳ chờ đếm tiếp</label>
+              <span id="cooldownLabel" class="font-mono font-semibold text-emerald-300">4.00s</span>
+            </div>
+            <input
+              id="cooldownRange"
+              type="range"
+              min="0.2"
+              max="10.0"
+              step="0.1"
+              value="4.0"
+              class="range-slider w-full"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Danh sách mốc thời gian trong lượt đang ghi -->
+      <div class="mt-4 pt-3 border-t border-white/10">
+        <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+          <span>Mốc thời gian lượt hiện tại (<span id="liveMarkerCount" class="font-mono text-emerald-300">0</span>)</span>
+          <span id="noiseInfoText" class="font-mono">Ồn nền: --</span>
+        </div>
+        <div
+          id="liveMarkerList"
+          class="max-h-36 overflow-y-auto rounded-xl bg-obsidian/70 border border-white/10 p-2.5 text-xs font-mono text-slate-400"
+        >
+          Chưa có mốc thời gian nào.
+        </div>
+      </div>
+
+      <!-- Mục Add file ghi âm mẫu để thử nghiệm và đo ngưỡng -->
+      <div class="mt-5 pt-4 border-t border-white/10">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Thử nghiệm trên file ghi âm mẫu (Add file)</h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Chọn file tiếng máy may (MP3, WAV, M4A, WEBM...) để xem biên độ, gợi ý ngưỡng và chạy thử đếm lần may.
+            </p>
+          </div>
+          <label
+            for="sampleFileInput"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/30 transition cursor-pointer"
+          >
+            + Chọn file âm thanh
+          </label>
+          <input
+            id="sampleFileInput"
+            type="file"
+            accept="audio/*"
+            class="hidden"
+          />
+        </div>
+
+        <div id="samplePanel" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono bg-obsidian/70 border border-white/10 rounded-xl px-3 py-2">
+            <span id="sampleFileName" class="text-amber-200 truncate">Chưa chọn file</span>
+            <span id="sampleStatsText" class="text-slate-400">TB: -- · Đỉnh: --</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                id="btnRecordSample"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 transition cursor-pointer"
+              >
+                Ghi âm mẫu trực tiếp
+              </button>
+              <button
+                id="btnSuggestFromSample"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition cursor-pointer"
+              >
+                Gợi ý ngưỡng từ file
+              </button>
+              <button
+                id="btnLearnTemplateFromSample"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border border-violet-400/30 transition cursor-pointer"
+              >
+                Học mẫu 1 lần may &amp; tần suất
+              </button>
+              <button
+                id="btnTestCountSample"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition cursor-pointer"
+              >
+                Chạy thử đếm file
+              </button>
+              <button
+                id="btnClearSample"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-rose-500/15 text-slate-300 hover:text-rose-200 border border-white/10 transition cursor-pointer"
+              >
+                Bỏ file
+              </button>
+            </div>
+          </div>
+
+          <!-- Trình phát nhanh file mẫu -->
+          <audio id="sampleAudioPlayer" controls class="w-full h-10 rounded-xl"></audio>
+
+          <!-- Canvas xem trước biên độ và các đỉnh đếm được trên file mẫu -->
+          <div class="rounded-xl bg-obsidian border border-white/10 overflow-hidden">
+            <canvas id="sampleCanvas" class="w-full h-28 block"></canvas>
+          </div>
+
+          <!-- Kết quả chạy thử đếm trên file mẫu -->
+          <div id="sampleResultBox" class="text-xs font-mono text-slate-300 bg-surfaceElev/60 border border-white/10 rounded-xl p-3">
+            Nhấn <strong class="text-emerald-300">Chạy thử đếm file</strong> để kiểm tra số lần may phát hiện được với ngưỡng và thời gian nghỉ hiện tại.
+          </div>
+
+          <!-- Thông tin mẫu 1 lần may & tần suất chuẩn đã học -->
+          <div id="templateSummaryBox" class="hidden text-xs font-mono text-violet-200 bg-violet-500/10 border border-violet-400/25 rounded-xl p-3">
+            Chưa học mẫu chuẩn nào.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Danh sách bản ghi âm trong phiên -->
+    <section>
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-semibold text-white">Bản ghi trong phiên</h2>
+          <span id="recCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-surfaceElev text-slate-300 border border-white/10">
+            0
+          </span>
+        </div>
+        <button
+          id="btnClearAll"
+          type="button"
+          class="hidden text-xs font-medium text-rose-300 hover:text-rose-200 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 cursor-pointer"
+        >
+          Xóa tất cả
+        </button>
+      </div>
+
+      <div id="emptyRecBox" class="bg-surface/60 border border-dashed border-white/15 rounded-3xl p-8 text-center text-sm text-slate-400">
+        Chưa có bản ghi nào. Nhấn <strong>Dừng &amp; Lưu</strong> sau khi ghi âm để lưu bản ghi và danh sách mốc thời gian.
+      </div>
+
+      <div id="recList" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Các phần tử DOM ---
+      const micSelect = document.getElementById('micSelect');
+      const scanMicBtn = document.getElementById('scanMicBtn');
+      const noticeBox = document.getElementById('noticeBox');
+      const noticeTitle = document.getElementById('noticeTitle');
+      const noticeDesc = document.getElementById('noticeDesc');
+      const closeNoticeBtn = document.getElementById('closeNoticeBtn');
+
+      const recDot = document.getElementById('recDot');
+      const recStatusText = document.getElementById('recStatusText');
+      const timerText = document.getElementById('timerText');
+      const waveCanvas = document.getElementById('waveCanvas');
+      const waveCtx = waveCanvas.getContext('2d');
+      const levelBar = document.getElementById('levelBar');
+      const levelText = document.getElementById('levelText');
+
+      const btnRecord = document.getElementById('btnRecord');
+      const btnPause = document.getElementById('btnPause');
+      const btnStop = document.getElementById('btnStop');
+      const btnMonitorMic = document.getElementById('btnMonitorMic');
+
+      const btnCalibrate = document.getElementById('btnCalibrate');
+      const stitchCountText = document.getElementById('stitchCountText');
+      const detectorHint = document.getElementById('detectorHint');
+      const btnMinusStitch = document.getElementById('btnMinusStitch');
+      const btnPlusStitch = document.getElementById('btnPlusStitch');
+      const btnResetStitch = document.getElementById('btnResetStitch');
+      const thresholdRange = document.getElementById('thresholdRange');
+      const thresholdLabel = document.getElementById('thresholdLabel');
+      const cooldownRange = document.getElementById('cooldownRange');
+      const cooldownLabel = document.getElementById('cooldownLabel');
+      const liveMarkerCount = document.getElementById('liveMarkerCount');
+      const noiseInfoText = document.getElementById('noiseInfoText');
+      const liveMarkerList = document.getElementById('liveMarkerList');
+
+      const recCountBadge = document.getElementById('recCountBadge');
+      const btnClearAll = document.getElementById('btnClearAll');
+      const emptyRecBox = document.getElementById('emptyRecBox');
+      const recList = document.getElementById('recList');
+
+      // --- Các phần tử mục Add file mẫu ---
+      const sampleFileInput = document.getElementById('sampleFileInput');
+      const samplePanel = document.getElementById('samplePanel');
+      const sampleFileName = document.getElementById('sampleFileName');
+      const sampleStatsText = document.getElementById('sampleStatsText');
+      const btnRecordSample = document.getElementById('btnRecordSample');
+      const btnSuggestFromSample = document.getElementById('btnSuggestFromSample');
+      const btnTestCountSample = document.getElementById('btnTestCountSample');
+      const btnClearSample = document.getElementById('btnClearSample');
+      const btnLearnTemplateFromSample = document.getElementById('btnLearnTemplateFromSample');
+      const templateSummaryBox = document.getElementById('templateSummaryBox');
+      const sampleAudioPlayer = document.getElementById('sampleAudioPlayer');
+      const sampleCanvas = document.getElementById('sampleCanvas');
+      const sampleCtx = sampleCanvas.getContext('2d');
+      const sampleResultBox = document.getElementById('sampleResultBox');
+
+      // --- Biến trạng thái ghi âm & đếm lần may ---
+      let state = 'idle'; // 'idle' | 'recording' | 'paused'
+      let thresholdPct = Number(thresholdRange.value) || 35;
+      let cooldownSec = Number(cooldownRange.value) || 4.0;
+      let stitchCount = 0;
+      let activePeakEvent = null;
+      let lastStitchEndMs = -Infinity;
+      let liveMarkers = [];
+
+      let audioCtx = null;
+      let micSource = null;
+      let analyser = null;
+      let monitorGain = null;
+      let isMonitoringMic = false;
+      let freqArr = null;
+      let timeArr = null;
+      let rafId = null;
+
+      let micStream = null;
+      let recorder = null;
+      let chunks = [];
+      let extName = 'webm';
+      let recSeq = 0;
+      let recordings = [];
+      let activeAudio = null;
+      let activePlayBtn = null;
+
+      let timerId = null;
+      let startPerf = 0;
+      let pausedTotalMs = 0;
+      let pauseAtPerf = 0;
+      let elapsedMs = 0;
+
+      let sampleObjectUrl = null;
+      let sampleEnvelope = []; // Mảng biên độ 0..100 theo từng bước thời gian
+      let sampleStepSec = 0.05; // Mỗi bước 50ms
+      let sampleDurationSec = 0;
+      let sampleAvgPct = 0;
+      let samplePeakPct = 0;
+      let lastSampleMarkers = [];
+
+      // Ghi âm trực tiếp làm mẫu
+      let sampleRecorder = null;
+      let sampleStream = null;
+      let sampleChunks = [];
+      let isRecordingSample = false;
+
+      // Mẫu chuẩn 1 lần may & tần suất nhịp học được từ file mẫu (hoặc lượt ghi đầu)
+      // profileShape: mảng chuẩn hóa [0..1] độ dài ~16 điểm mô tả bao biên độ 1 lần may
+      let stitchTemplate = null; // { avgDurationMs, avgPeriodMs, freqHz, avgPeakPct, profileShape, sourceLabel }
+      let liveHistoryWindow = []; // lưu { pct, tMs } trong ~2.5s để so khớp bao biên độ 1 lần may khi ghi trực tiếp
+      let lastCountedAtMs = -Infinity;
+
+      // --- Thông báo ---
+      function showNotice(title, desc) {
+        noticeTitle.textContent = title;
+        noticeDesc.textContent = desc;
+        noticeBox.classList.remove('hidden');
+      }
+
+      function hideNotice() {
+        noticeBox.classList.add('hidden');
+      }
+
+      closeNoticeBtn.addEventListener('click', hideNotice);
+
+      // --- Định dạng thời gian ---
+      function fmtMs(ms) {
+        const safe = Math.max(0, Math.floor(ms));
+        const totalSec = Math.floor(safe / 1000);
+        const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const ss = String(totalSec % 60).padStart(2, '0');
+        const cs = String(Math.floor((safe % 1000) / 10)).padStart(2, '0');
+        return `${mm}:${ss}.${cs}`;
+      }
+
+      function fmtSecShort(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '00:00';
+        const s = Math.floor(sec);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // --- Quét thiết bị micro ---
+      async function scanMicrophones(askPermission) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+          showNotice(
+            'Không hỗ trợ liệt kê micro',
+            'Trình duyệt hiện tại không hỗ trợ quét danh sách micro, hệ thống vẫn dùng micro mặc định nếu có.'
+          );
+          return;
+        }
+
+        try {
+          if (askPermission && navigator.mediaDevices.getUserMedia) {
+            const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            tempStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+          }
+
+          const allDevices = await navigator.mediaDevices.enumerateDevices();
+          const mics = allDevices.filter((d) => d.kind === 'audioinput');
+          const prev = micSelect.value;
+
+          micSelect.innerHTML = '<option value="">Micro mặc định của hệ thống</option>';
+          mics.forEach((m, idx) => {
+            const opt = document.createElement('option');
+            opt.value = m.deviceId || '';
+            opt.textContent = (m.label && m.label.trim()) ? m.label.trim() : `Micro #${idx + 1}`;
+            micSelect.appendChild(opt);
+          });
+
+          if (prev && mics.some((m) => m.deviceId === prev)) {
+            micSelect.value = prev;
+          }
+
+          if (askPermission) {
+            hideNotice();
+            showNotice(
+              'Đã cập nhật danh sách micro',
+              mics.length > 0 ? `Tìm thấy ${mics.length} thiết bị micro.` : 'Đang dùng micro mặc định của hệ thống.'
+            );
+          }
+        } catch (err) {
+          showNotice(
+            'Không quét được micro',
+            'Vui lòng kiểm tra quyền Micro trên trình duyệt hoặc mở trang ở tab riêng / kết nối HTTPS.'
+          );
+        }
+      }
+
+      scanMicBtn.addEventListener('click', () => scanMicrophones(true));
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => scanMicrophones(false));
+      }
+
+      // --- Canvas sóng âm ---
+      function resizeCanvas() {
+        const rect = waveCanvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        waveCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        waveCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        if (state === 'idle') {
+          drawIdleWave();
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      function drawIdleWave() {
+        const w = waveCanvas.width;
+        const h = waveCanvas.height;
+        waveCtx.clearRect(0, 0, w, h);
+
+        waveCtx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+        waveCtx.lineWidth = 1;
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, h / 2);
+        waveCtx.lineTo(w, h / 2);
+        waveCtx.stroke();
+
+        // Vẽ vạch ngưỡng tham chiếu
+        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
+        waveCtx.save();
+        waveCtx.setLineDash([6, 6]);
+        waveCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        waveCtx.lineWidth = 1.5;
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, threshY);
+        waveCtx.lineTo(w, threshY);
+        waveCtx.stroke();
+        waveCtx.restore();
+
+        waveCtx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+        waveCtx.font = `${Math.max(11, Math.floor(h * 0.065))}px "JetBrains Mono", monospace`;
+        waveCtx.fillText(`Ngưỡng ${thresholdPct}%`, 10, Math.max(16, threshY - 6));
+      }
+
+      function setLevelUI(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        levelBar.style.width = `${clamped}%`;
+        levelText.textContent = `${clamped}%`;
+      }
+
+      function setupAnalyser(stream) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) {
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch (_) {}
+        }
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.75;
+
+        monitorGain = audioCtx.createGain();
+        monitorGain.gain.value = isMonitoringMic ? 1.0 : 0.0;
+
+        micSource = audioCtx.createMediaStreamSource(stream);
+        micSource.connect(analyser);
+        analyser.connect(monitorGain);
+        monitorGain.connect(audioCtx.destination);
+
+        freqArr = new Uint8Array(analyser.frequencyBinCount);
+        timeArr = new Uint8Array(analyser.fftSize);
+      }
+
+      function stopAnalyser() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch (_) {}
+          micSource = null;
+        }
+        if (monitorGain) {
+          try { monitorGain.disconnect(); } catch (_) {}
+          monitorGain = null;
+        }
+        analyser = null;
+        setLevelUI(0);
+      }
+
+      function updateMonitorButtonUI() {
+        if (!btnMonitorMic) return;
+        if (isMonitoringMic) {
+          btnMonitorMic.textContent = 'Nghe thử mic: Bật';
+          btnMonitorMic.className = 'w-full sm:w-auto px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm text-sky-950 bg-sky-400 hover:bg-sky-300 border border-sky-300 transition cursor-pointer';
+        } else {
+          btnMonitorMic.textContent = 'Nghe thử mic: Tắt';
+          btnMonitorMic.className = 'w-full sm:w-auto px-4 py-3 rounded-2xl font-medium text-xs sm:text-sm text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 transition cursor-pointer';
+        }
+        if (monitorGain && audioCtx) {
+          monitorGain.gain.setTargetAtTime(isMonitoringMic ? 1.0 : 0.0, audioCtx.currentTime, 0.02);
+        }
+      }
+
+      if (btnMonitorMic) {
+        btnMonitorMic.addEventListener('click', async () => {
+          isMonitoringMic = !isMonitoringMic;
+          updateMonitorButtonUI();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            try { await audioCtx.resume(); } catch (_) {}
+          }
+          if (isMonitoringMic && !isRecordingSample && state === 'idle') {
+            showNotice(
+              'Đang bật nghe thử mic',
+              'Nếu dùng loa ngoài gần micro có thể bị vọng/hú — nên đeo tai nghe khi bật Nghe thử mic.'
+            );
+          }
+        });
+      }
+
+      // --- Đếm lần may tự động theo ngưỡng âm thanh ---
+      function renderLiveMarkers() {
+        stitchCountText.textContent = String(stitchCount);
+        liveMarkerCount.textContent = String(liveMarkers.length);
+
+        if (liveMarkers.length === 0) {
+          liveMarkerList.textContent = 'Chưa có mốc thời gian nào.';
+          return;
+        }
+
+        liveMarkerList.innerHTML = liveMarkers
+          .slice()
+          .reverse()
+          .map((m) => {
+            const badge = m.manual
+              ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px]">THỦ CÔNG</span>'
+              : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">ĐỈNH ${Math.round(m.peak)}%</span>`;
+            return `
+              <div class="flex items-center justify-between gap-2 py-1 px-2 rounded hover:bg-white/5 border-b border-white/5 last:border-b-0">
+                <div>
+                  <span class="text-emerald-300 font-semibold">#${m.index}</span>
+                  <span class="text-slate-200 ml-2">${fmtMs(m.startMs)} → ${fmtMs(m.endMs)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-400">${((m.endMs - m.startMs) / 1000).toFixed(2)}s</span>
+                  ${badge}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function detectStitch(levelPct, nowMs) {
+        if (state !== 'recording') return;
+
+        liveHistoryWindow.push({ pct: levelPct, tMs: nowMs });
+        const windowKeepMs = Math.max(2500, (stitchTemplate ? stitchTemplate.avgDurationMs * 2.5 : 1500));
+        while (liveHistoryWindow.length > 0 && nowMs - liveHistoryWindow[0].tMs > windowKeepMs) {
+          liveHistoryWindow.shift();
+        }
+
+        // Nếu đã có mẫu 1 lần may & tần suất chuẩn từ file mẫu:
+        // Đếm +1 khi mức âm vượt ngưỡng, khớp tương đối hình bao biên độ 1 lần may
+        // và tuân theo chu kỳ chờ (mặc định 4s hoặc theo mẫu/thanh trượt)
+        if (stitchTemplate) {
+          const templateIntervalMs = stitchTemplate.avgPeriodMs > 0
+            ? stitchTemplate.avgPeriodMs * 0.65
+            : 0;
+          const minIntervalMs = Math.max(cooldownSec * 1000, templateIntervalMs);
+          const inCooldown = nowMs - lastStitchEndMs < minIntervalMs;
+
+          if (levelPct >= thresholdPct) {
+            if (!activePeakEvent && !inCooldown) {
+              activePeakEvent = { startMs: nowMs, peak: levelPct, samples: [levelPct] };
+              detectorHint.textContent = `Khớp biên độ mẫu (${Math.round(levelPct)}%) · Đang xác nhận nhịp...`;
+              detectorHint.className = 'text-xs text-violet-300 mt-1';
+            } else if (activePeakEvent) {
+              if (levelPct > activePeakEvent.peak) activePeakEvent.peak = levelPct;
+              activePeakEvent.samples.push(levelPct);
+            }
+          } else if (activePeakEvent) {
+            const durMs = Math.max(40, nowMs - activePeakEvent.startMs);
+            const expectedDurMs = stitchTemplate.avgDurationMs || 400;
+            const durRatio = durMs / expectedDurMs;
+            // Kiểm tra độ dài lần may & biên độ đỉnh có khớp mẫu 1 lần may hay không
+            const durOk = durRatio >= 0.35 && durRatio <= 2.4;
+            const peakOk = activePeakEvent.peak >= Math.max(thresholdPct, stitchTemplate.avgPeakPct * 0.55);
+
+            if (durOk && peakOk) {
+              stitchCount += 1;
+              lastStitchEndMs = nowMs;
+              lastCountedAtMs = nowMs;
+              liveMarkers.push({
+                index: stitchCount,
+                startMs: activePeakEvent.startMs,
+                endMs: nowMs,
+                peak: activePeakEvent.peak,
+                manual: false
+              });
+              detectorHint.textContent = `Khớp mẫu & nhịp (${stitchTemplate.freqHz.toFixed(2)} Hz) → +1 (Tổng ${stitchCount})`;
+              detectorHint.className = 'text-xs text-emerald-300 mt-1';
+              renderLiveMarkers();
+            } else {
+              detectorHint.textContent = `Bỏ qua xung lệch nhịp mẫu (${(durMs / 1000).toFixed(2)}s vs mẫu ${(expectedDurMs / 1000).toFixed(2)}s)`;
+              detectorHint.className = 'text-xs text-amber-300 mt-1';
+            }
+            activePeakEvent = null;
+          } else if (inCooldown) {
+            const rem = Math.max(0, (minIntervalMs - (nowMs - lastStitchEndMs)) / 1000);
+            detectorHint.textContent = `Đã đếm #${stitchCount} · Chờ ${rem.toFixed(1)}s mới nghe đếm tiếp`;
+            detectorHint.className = 'text-xs text-amber-300 mt-1';
+          } else {
+            detectorHint.textContent = `Sẵn sàng nghe tiếng máy · Ngưỡng ${thresholdPct}% · Chờ ${cooldownSec.toFixed(1)}s`;
+            detectorHint.className = 'text-xs text-violet-300 mt-1';
+          }
+          return;
+        }
+
+        // Chế độ mặc định: nghe tiếng máy vượt ngưỡng -> đếm +1, sau đó chờ cooldownSec (mặc định 4s) mới nghe đếm tiếp
+        const cooldownMs = cooldownSec * 1000;
+        const inCooldown = nowMs - lastStitchEndMs < cooldownMs;
+
+        if (levelPct >= thresholdPct) {
+          if (!activePeakEvent && !inCooldown) {
+            activePeakEvent = { startMs: nowMs, peak: levelPct, samples: [levelPct] };
+            detectorHint.textContent = `Đang nghe tiếng máy (${Math.round(levelPct)}% ≥ ${thresholdPct}%)...`;
+            detectorHint.className = 'text-xs text-rose-300 mt-1';
+          } else if (activePeakEvent && levelPct > activePeakEvent.peak) {
+            activePeakEvent.peak = levelPct;
+            activePeakEvent.samples.push(levelPct);
+          }
+        } else if (activePeakEvent) {
+          const endMs = nowMs;
+          stitchCount += 1;
+          lastStitchEndMs = endMs;
+          liveMarkers.push({
+            index: stitchCount,
+            startMs: activePeakEvent.startMs,
+            endMs,
+            peak: activePeakEvent.peak,
+            manual: false
+          });
+          activePeakEvent = null;
+          detectorHint.textContent = `Đã đếm +1 (Tổng ${stitchCount}) · Chờ ${cooldownSec.toFixed(1)}s sau mới đếm tiếp`;
+          detectorHint.className = 'text-xs text-emerald-300 mt-1';
+          renderLiveMarkers();
+        } else if (inCooldown) {
+          const rem = Math.max(0, (cooldownMs - (nowMs - lastStitchEndMs)) / 1000);
+          detectorHint.textContent = `Đã đếm #${stitchCount} · Chờ ${rem.toFixed(1)}s nữa mới nghe đếm tiếp`;
+          detectorHint.className = 'text-xs text-amber-300 mt-1';
+        } else {
+          detectorHint.textContent = `Sẵn sàng nghe tiếng máy · Ngưỡng ${thresholdPct}% · Chờ ${cooldownSec.toFixed(1)}s`;
+          detectorHint.className = 'text-xs text-slate-400 mt-1';
+        }
+      }
+
+      btnMinusStitch.addEventListener('click', () => {
+        if (stitchCount <= 0) return;
+        stitchCount -= 1;
+        if (liveMarkers.length > 0) liveMarkers.pop();
+        renderLiveMarkers();
+      });
+
+      btnPlusStitch.addEventListener('click', () => {
+        stitchCount += 1;
+        const t = state !== 'idle' ? elapsedMs : 0;
+        liveMarkers.push({ index: stitchCount, startMs: t, endMs: t, peak: 100, manual: true });
+        renderLiveMarkers();
+      });
+
+      btnResetStitch.addEventListener('click', () => {
+        stitchCount = 0;
+        activePeakEvent = null;
+        lastStitchEndMs = -Infinity;
+        liveMarkers = [];
+        detectorHint.textContent = 'Đã đặt lại về 0';
+        detectorHint.className = 'text-xs text-slate-400 mt-1';
+        renderLiveMarkers();
+      });
+
+      thresholdRange.addEventListener('input', () => {
+        thresholdPct = Number(thresholdRange.value);
+        thresholdLabel.textContent = `${thresholdPct}%`;
+        if (state === 'idle') drawIdleWave();
+        if (sampleEnvelope.length > 0) drawSampleWave(lastSampleMarkers);
+      });
+
+      cooldownRange.addEventListener('input', () => {
+        cooldownSec = Number(cooldownRange.value);
+        cooldownLabel.textContent = `${cooldownSec.toFixed(2)}s`;
+        if (sampleEnvelope.length > 0) runSampleSimulation(false);
+      });
+
+      // --- Phân tích & chạy thử đếm trên file ghi âm mẫu ---
+      function resizeSampleCanvas() {
+        if (!sampleCanvas || samplePanel.classList.contains('hidden')) return;
+        const rect = sampleCanvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        sampleCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        sampleCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        drawSampleWave(lastSampleMarkers);
+      }
+
+      window.addEventListener('resize', resizeSampleCanvas);
+
+      function drawSampleWave(markers) {
+        const w = sampleCanvas.width;
+        const h = sampleCanvas.height;
+        if (!w || !h) return;
+        sampleCtx.clearRect(0, 0, w, h);
+
+        // Vẽ các cột biên độ của file mẫu
+        const count = sampleEnvelope.length;
+        if (count > 0) {
+          const barW = Math.max(1, w / count);
+          for (let i = 0; i < count; i++) {
+            const pct = sampleEnvelope[i];
+            const bh = Math.max(2, (pct / 100) * (h * 0.85));
+            const x = i * barW;
+            const y = h - bh - h * 0.05;
+            sampleCtx.fillStyle = pct >= thresholdPct ? '#fb7185' : '#38bdf8';
+            sampleCtx.fillRect(x, y, Math.max(1, barW - 0.5), bh);
+          }
+        }
+
+        // Vạch ngưỡng hiện tại
+        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
+        sampleCtx.save();
+        sampleCtx.setLineDash([5, 5]);
+        sampleCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        sampleCtx.lineWidth = 1.5;
+        sampleCtx.beginPath();
+        sampleCtx.moveTo(0, threshY);
+        sampleCtx.lineTo(w, threshY);
+        sampleCtx.stroke();
+        sampleCtx.restore();
+
+        // Vẽ vạch mốc thời gian đếm được trên file mẫu
+        if (Array.isArray(markers) && sampleDurationSec > 0) {
+          markers.forEach((m) => {
+            const ratio = Math.max(0, Math.min(1, (m.startMs / 1000) / sampleDurationSec));
+            const mx = ratio * w;
+            sampleCtx.strokeStyle = '#34d399';
+            sampleCtx.lineWidth = 2;
+            sampleCtx.beginPath();
+            sampleCtx.moveTo(mx, 0);
+            sampleCtx.lineTo(mx, h);
+            sampleCtx.stroke();
+          });
+        }
+      }
+
+      function runSampleSimulation(updateLiveCountToo) {
+        if (sampleEnvelope.length === 0) return;
+
+        const cooldownMs = cooldownSec * 1000;
+        let simCount = 0;
+        let activeEvt = null;
+        let lastEndMs = -Infinity;
+        const markers = [];
+
+        for (let i = 0; i < sampleEnvelope.length; i++) {
+          const pct = sampleEnvelope[i];
+          const nowMs = i * sampleStepSec * 1000;
+          const inCooldown = nowMs - lastEndMs < cooldownMs;
+
+          if (pct >= thresholdPct) {
+            if (!activeEvt && !inCooldown) {
+              activeEvt = { startMs: nowMs, peak: pct };
+            } else if (activeEvt && pct > activeEvt.peak) {
+              activeEvt.peak = pct;
+            }
+          } else if (activeEvt) {
+            simCount += 1;
+            lastEndMs = nowMs;
+            markers.push({
+              index: simCount,
+              startMs: activeEvt.startMs,
+              endMs: nowMs,
+              peak: activeEvt.peak
+            });
+            activeEvt = null;
+          }
+        }
+
+        if (activeEvt) {
+          const endMs = sampleDurationSec * 1000;
+          simCount += 1;
+          markers.push({
+            index: simCount,
+            startMs: activeEvt.startMs,
+            endMs,
+            peak: activeEvt.peak
+          });
+        }
+
+        lastSampleMarkers = markers;
+        drawSampleWave(markers);
+
+        if (updateLiveCountToo) {
+          stitchCount = simCount;
+          liveMarkers = markers.map((m) => ({ ...m, manual: false }));
+          lastStitchEndMs = markers.length > 0 ? markers[markers.length - 1].endMs : -Infinity;
+          activePeakEvent = null;
+          renderLiveMarkers();
+          detectorHint.textContent = `Đã áp dụng ${simCount} lần may từ file mẫu`;
+          detectorHint.className = 'text-xs text-emerald-300 mt-1';
+        }
+
+        const markerText =
+          markers.length === 0
+            ? 'Không có nhịp nào vượt ngưỡng hiện tại. Hãy hạ ngưỡng hoặc kiểm tra lại mức âm thanh.'
+            : markers
+                .map(
+                  (m) =>
+                    `<div class="flex justify-between py-0.5 border-b border-white/5 last:border-b-0">
+                      <span class="text-emerald-300">#${m.index} · ${fmtMs(m.startMs)} → ${fmtMs(m.endMs)}</span>
+                      <span class="text-slate-400">Đỉnh ${Math.round(m.peak)}% (${((m.endMs - m.startMs) / 1000).toFixed(2)}s)</span>
+                    </div>`
+                )
+                .join('');
+
+        sampleResultBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span>Kết quả chạy thử: <strong class="text-emerald-300 text-sm">${simCount} lần may</strong></span>
+            <span class="text-slate-400">Ngưỡng ${thresholdPct}% · Nghỉ ${cooldownSec.toFixed(2)}s</span>
+          </div>
+          <div class="max-h-32 overflow-y-auto space-y-1">${markerText}</div>
+        `;
+      }
+
+      async function analyzeSampleFile(file) {
+        if (!file) return;
+        try {
+          if (sampleObjectUrl) {
+            try { URL.revokeObjectURL(sampleObjectUrl); } catch (_) {}
+          }
+          sampleObjectUrl = URL.createObjectURL(file);
+          sampleAudioPlayer.src = sampleObjectUrl;
+
+          sampleFileName.textContent = file.name;
+          samplePanel.classList.remove('hidden');
+          sampleStatsText.textContent = 'Đang phân tích sóng âm...';
+          sampleResultBox.textContent = 'Đang giải mã file âm thanh để tính biên độ...';
+
+          const arrayBuf = await file.arrayBuffer();
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          const decodeCtx = new Ctx();
+          let audioBuffer = null;
+          try {
+            audioBuffer = await new Promise((resolve, reject) => {
+              decodeCtx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+            });
+          } finally {
+            if (typeof decodeCtx.close === 'function') {
+              try { await decodeCtx.close(); } catch (_) {}
+            }
+          }
+
+          sampleDurationSec = audioBuffer.duration || 0;
+          sampleStepSec = 0.05;
+          const totalSteps = Math.max(1, Math.ceil(sampleDurationSec / sampleStepSec));
+          const channelData = audioBuffer.getChannelData(0);
+          const samplesPerStep = Math.max(1, Math.floor(channelData.length / totalSteps));
+
+          const env = [];
+          let sumPct = 0;
+          let maxPct = 0;
+
+          for (let s = 0; s < totalSteps; s++) {
+            const start = s * samplesPerStep;
+            const end = Math.min(channelData.length, start + samplesPerStep);
+            let sq = 0;
+            let count = 0;
+            for (let i = start; i < end; i++) {
+              const v = channelData[i];
+              sq += v * v;
+              count++;
+            }
+            const rms = count > 0 ? Math.sqrt(sq / count) : 0;
+            const pct = Math.max(0, Math.min(100, Math.round((rms / 0.35) * 100)));
+            env.push(pct);
+            sumPct += pct;
+            if (pct > maxPct) maxPct = pct;
+          }
+
+          sampleEnvelope = env;
+          sampleAvgPct = env.length > 0 ? Math.round(sumPct / env.length) : 0;
+          samplePeakPct = maxPct;
+          sampleStatsText.textContent = `Dài ${sampleDurationSec.toFixed(1)}s · TB ${sampleAvgPct}% · Đỉnh ${samplePeakPct}%`;
+
+          resizeSampleCanvas();
+          runSampleSimulation(false);
+        } catch (_) {
+          sampleStatsText.textContent = 'Không giải mã được sóng âm file';
+          sampleResultBox.textContent =
+            'File vẫn có thể phát qua trình phát ở trên, nhưng trình duyệt không đọc được dữ liệu PCM để vẽ biểu đồ.';
+        }
+      }
+
+      sampleFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          analyzeSampleFile(file);
+        }
+      });
+
+      async function toggleRecordSample() {
+        if (state !== 'idle') {
+          showNotice('Đang ghi âm chính', 'Hãy dừng lượt ghi âm chính trước khi ghi âm mẫu trực tiếp.');
+          return;
+        }
+
+        if (!isRecordingSample) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+            showNotice('Không hỗ trợ ghi âm mẫu', 'Trình duyệt không hỗ trợ ghi âm trực tiếp.');
+            return;
+          }
+          try {
+            hideNotice();
+            const audioConstraint = micSelect.value
+              ? { deviceId: { exact: micSelect.value }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+              : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+            sampleStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
+            const mime = pickMimeType();
+            const ext = extFromMime(mime);
+            sampleChunks = [];
+            sampleRecorder = mime ? new MediaRecorder(sampleStream, { mimeType: mime }) : new MediaRecorder(sampleStream);
+
+            sampleRecorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) {
+                sampleChunks.push(ev.data);
+              }
+            };
+
+            sampleRecorder.onstop = async () => {
+              const finalMime = sampleRecorder.mimeType || mime || 'audio/webm';
+              const blob = new Blob(sampleChunks, { type: finalMime });
+              if (sampleStream) {
+                sampleStream.getTracks().forEach((t) => {
+                  try { t.stop(); } catch (_) {}
+                });
+                sampleStream = null;
+              }
+              isRecordingSample = false;
+              btnRecordSample.textContent = 'Ghi âm mẫu trực tiếp';
+              btnRecordSample.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 transition cursor-pointer';
+
+              if (blob.size > 0) {
+                const sampleFile = new File([blob], `mau-ghi-am.${ext}`, { type: finalMime });
+                await analyzeSampleFile(sampleFile);
+              }
+            };
+
+            sampleRecorder.start(200);
+            isRecordingSample = true;
+            samplePanel.classList.remove('hidden');
+            sampleFileName.textContent = 'Đang ghi âm mẫu trực tiếp...';
+            sampleStatsText.textContent = 'Hãy may vài nhịp mẫu rồi bấm Dừng ghi mẫu';
+            btnRecordSample.textContent = 'Dừng ghi mẫu';
+            btnRecordSample.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white border border-rose-400 transition cursor-pointer';
+          } catch (_) {
+            if (sampleStream) {
+              sampleStream.getTracks().forEach((t) => {
+                try { t.stop(); } catch (_) {}
+              });
+              sampleStream = null;
+            }
+            isRecordingSample = false;
+            btnRecordSample.textContent = 'Ghi âm mẫu trực tiếp';
+            showNotice('Không thể ghi âm mẫu', 'Vui lòng kiểm tra quyền Micro trên trình duyệt.');
+          }
+        } else if (sampleRecorder && sampleRecorder.state !== 'inactive') {
+          try {
+            sampleRecorder.stop();
+          } catch (_) {}
+        }
+      }
+
+      btnRecordSample.addEventListener('click', toggleRecordSample);
+
+      function learnTemplateFromSampleEnvelope() {
+        if (sampleEnvelope.length === 0) {
+          showNotice('Chưa có dữ liệu mẫu', 'Hãy chọn hoặc ghi âm mẫu trực tiếp trước khi học mẫu 1 lần may.');
+          return;
+        }
+
+        const events = [];
+        let cur = null;
+        for (let i = 0; i < sampleEnvelope.length; i++) {
+          const pct = sampleEnvelope[i];
+          const tMs = i * sampleStepSec * 1000;
+          if (pct >= thresholdPct) {
+            if (!cur) {
+              cur = { startMs: tMs, endMs: tMs, peak: pct, values: [pct] };
+            } else {
+              cur.endMs = tMs;
+              if (pct > cur.peak) cur.peak = pct;
+              cur.values.push(pct);
+            }
+          } else if (cur) {
+            cur.endMs = Math.max(cur.startMs + sampleStepSec * 1000, tMs);
+            events.push(cur);
+            cur = null;
+          }
+        }
+        if (cur) {
+          cur.endMs = Math.max(cur.startMs + sampleStepSec * 1000, sampleDurationSec * 1000);
+          events.push(cur);
+        }
+
+        if (events.length === 0) {
+          showNotice('Không tìm thấy nhịp mẫu', 'Không có đoạn nào vượt ngưỡng hiện tại. Hãy hạ ngưỡng hoặc ghi âm mẫu rõ hơn.');
+          return;
+        }
+
+        const durations = events.map((ev) => Math.max(60, ev.endMs - ev.startMs));
+        const avgDurationMs = durations.reduce((a, b) => a + b, 0) / durations.length;
+        const avgPeakPct = events.reduce((a, b) => a + b.peak, 0) / events.length;
+
+        let avgPeriodMs = avgDurationMs * 1.3;
+        if (events.length >= 2) {
+          const periods = [];
+          for (let i = 1; i < events.length; i++) {
+            periods.push(Math.max(120, events[i].startMs - events[i - 1].startMs));
+          }
+          avgPeriodMs = periods.reduce((a, b) => a + b, 0) / periods.length;
+        }
+        const freqHz = 1000 / Math.max(120, avgPeriodMs);
+
+        const firstEv = events[0];
+        const rawSlice = firstEv.values.length > 0 ? firstEv.values : [firstEv.peak];
+        const profileShape = [];
+        const shapePoints = 12;
+        for (let p = 0; p < shapePoints; p++) {
+          const idx = Math.min(rawSlice.length - 1, Math.floor((p / shapePoints) * rawSlice.length));
+          profileShape.push(Number((rawSlice[idx] / Math.max(1, firstEv.peak)).toFixed(2)));
+        }
+
+        stitchTemplate = {
+          avgDurationMs,
+          avgPeriodMs,
+          freqHz,
+          avgPeakPct,
+          profileShape,
+          sourceLabel: sampleFileName.textContent || 'Mẫu ghi âm'
+        };
+
+        const suggestedCooldown = Number(Math.max(0.2, Math.min(2.0, (avgPeriodMs * 0.65) / 1000)).toFixed(2));
+        cooldownSec = suggestedCooldown;
+        cooldownRange.value = String(suggestedCooldown);
+        cooldownLabel.textContent = `${suggestedCooldown.toFixed(2)}s`;
+
+        templateSummaryBox.classList.remove('hidden');
+        templateSummaryBox.innerHTML = `
+          <div><strong>Đã học mẫu 1 lần may từ:</strong> ${escapeHtml(stitchTemplate.sourceLabel)} (${events.length} nhịp mẫu)</div>
+          <div class="mt-1 text-slate-200">
+            1 lần may ~ <strong>${(avgDurationMs / 1000).toFixed(2)}s</strong> · Đỉnh TB ~ <strong>${Math.round(avgPeakPct)}%</strong> ·
+            Chu kỳ ~ <strong>${(avgPeriodMs / 1000).toFixed(2)}s</strong> (Tần suất ~ <strong>${freqHz.toFixed(2)} lần/s</strong>)
+          </div>
+          <div class="mt-1 text-emerald-300">
+            Khi bấm <strong>Ghi âm</strong>, hệ thống sẽ tự đếm <strong>+1</strong> mỗi khi âm thanh khớp biên độ mẫu và đúng tần suất nhịp này.
+          </div>
+        `;
+
+        detectorHint.textContent = `Đã nạp mẫu: ~${freqHz.toFixed(2)} lần/s · Ngưỡng ${thresholdPct}%`;
+        detectorHint.className = 'text-xs text-violet-300 mt-1';
+      }
+
+      btnLearnTemplateFromSample.addEventListener('click', learnTemplateFromSampleEnvelope);
+
+      btnTestCountSample.addEventListener('click', () => {
+        if (sampleEnvelope.length === 0) {
+          showNotice('Chưa có dữ liệu file mẫu', 'Hãy chọn file âm thanh mẫu trước khi chạy thử đếm.');
+          return;
+        }
+        runSampleSimulation(true);
+      });
+
+      btnClearSample.addEventListener('click', () => {
+        sampleAudioPlayer.pause();
+        sampleAudioPlayer.removeAttribute('src');
+        if (sampleObjectUrl) {
+          try { URL.revokeObjectURL(sampleObjectUrl); } catch (_) {}
+          sampleObjectUrl = null;
+        }
+        sampleEnvelope = [];
+        lastSampleMarkers = [];
+        stitchTemplate = null;
+        liveHistoryWindow = [];
+        templateSummaryBox.classList.add('hidden');
+        samplePanel.classList.add('hidden');
+        sampleResultBox.textContent =
+          'Nhấn Chạy thử đếm file để kiểm tra số lần may phát hiện được với ngưỡng và thời gian nghỉ hiện tại.';
+      });
+
+      // --- Điều khiển trạng thái nút & bộ đếm giờ ---
+      function updateButtons() {
+        if (state === 'idle') {
+          btnRecord.disabled = false;
+          btnPause.disabled = true;
+          btnPause.textContent = 'Tạm dừng';
+          btnStop.disabled = true;
+          btnCalibrate.disabled = false;
+          recDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          recStatusText.textContent = 'Sẵn sàng';
+          recStatusText.className = 'text-xs sm:text-sm font-medium text-slate-300';
+        } else if (state === 'recording') {
+          btnRecord.disabled = true;
+          btnPause.disabled = false;
+          btnPause.textContent = 'Tạm dừng';
+          btnStop.disabled = false;
+          btnCalibrate.disabled = true;
+          recDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse';
+          recStatusText.textContent = 'Đang ghi âm & đếm...';
+          recStatusText.className = 'text-xs sm:text-sm font-medium text-rose-300';
+        } else if (state === 'paused') {
+          btnRecord.disabled = true;
+          btnPause.disabled = false;
+          btnPause.textContent = 'Tiếp tục';
+          btnStop.disabled = false;
+          btnCalibrate.disabled = true;
+          recDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+          recStatusText.textContent = 'Đã tạm dừng';
+          recStatusText.className = 'text-xs sm:text-sm font-medium text-amber-300';
+        }
+      }
+
+      function startTimer() {
+        clearInterval(timerId);
+        startPerf = performance.now();
+        pausedTotalMs = 0;
+        pauseAtPerf = 0;
+        elapsedMs = 0;
+        timerText.textContent = fmtMs(0);
+
+        timerId = setInterval(() => {
+          if (state === 'recording') {
+            elapsedMs = Math.max(0, performance.now() - startPerf - pausedTotalMs);
+            timerText.textContent = fmtMs(elapsedMs);
+          }
+        }, 30);
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+      }
+
+      function pickMimeType() {
+        if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+          return '';
+        }
+        const candidates = [
+          'audio/webm;codecs=opus',
+          'audio/webm',
+          'audio/ogg;codecs=opus',
+          'audio/mp4',
+          'audio/aac'
+        ];
+        for (let i = 0; i < candidates.length; i++) {
+          if (MediaRecorder.isTypeSupported(candidates[i])) {
+            return candidates[i];
+          }
+        }
+        return '';
+      }
+
+      function extFromMime(mime) {
+        if (!mime) return 'webm';
+        if (mime.includes('ogg')) return 'ogg';
+        if (mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')) return 'mp4';
+        return 'webm';
+      }
+
+      // --- Vẽ sóng âm trực tiếp ---
+      function drawLiveWave() {
+        if (!analyser || !freqArr || !timeArr) return;
+        const w = waveCanvas.width;
+        const h = waveCanvas.height;
+
+        analyser.getByteTimeDomainData(timeArr);
+        analyser.getByteFrequencyData(freqArr);
+
+        let sumSq = 0;
+        for (let i = 0; i < timeArr.length; i++) {
+          const norm = (timeArr[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / timeArr.length);
+        const pct = Math.min(100, Math.round((rms / 0.16) * 100));
+        setLevelUI(pct);
+
+        if (state === 'recording') {
+          detectStitch(pct, elapsedMs);
+        }
+
+        waveCtx.clearRect(0, 0, w, h);
+
+        // Vẽ phổ tần số dạng cột mờ phía sau
+        const barCount = Math.min(64, freqArr.length);
+        const barW = w / barCount;
+        for (let i = 0; i < barCount; i++) {
+          const v = freqArr[i] / 255;
+          const bh = v * h * 0.75;
+          waveCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          waveCtx.fillRect(i * barW + 1, h - bh, Math.max(1, barW - 2), bh);
+        }
+
+        // Vẽ dao động thời gian thực
+        waveCtx.strokeStyle = state === 'recording' ? '#fb7185' : '#94a3b8';
+        waveCtx.lineWidth = 2;
+        waveCtx.beginPath();
+        for (let i = 0; i < timeArr.length; i++) {
+          const x = (i / (timeArr.length - 1)) * w;
+          const y = (timeArr[i] / 255) * h;
+          if (i === 0) waveCtx.moveTo(x, y);
+          else waveCtx.lineTo(x, y);
+        }
+        waveCtx.stroke();
+
+        // Vẽ vạch ngưỡng kích hoạt
+        const threshY = h - (thresholdPct / 100) * (h * 0.85) - h * 0.05;
+        waveCtx.save();
+        waveCtx.setLineDash([6, 6]);
+        waveCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        waveCtx.lineWidth = 1.5;
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, threshY);
+        waveCtx.lineTo(w, threshY);
+        waveCtx.stroke();
+        waveCtx.restore();
+
+        rafId = requestAnimationFrame(drawLiveWave);
+      }
+
+      // --- Bắt đầu, tạm dừng, dừng ghi âm ---
+      async function startRecording() {
+        if (state !== 'idle') return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showNotice('Trình duyệt không hỗ trợ ghi âm', 'Vui lòng dùng trình duyệt hiện đại qua HTTPS hoặc localhost.');
+          return;
+        }
+        if (typeof MediaRecorder === 'undefined') {
+          showNotice('Thiếu MediaRecorder', 'Trình duyệt hiện tại không hỗ trợ ghi âm MediaRecorder.');
+          return;
+        }
+
+        hideNotice();
+
+        // Tự động chuyển sang lượt đếm mới khi bắt đầu ghi âm trực tiếp
+        stitchCount = 0;
+        activePeakEvent = null;
+        lastStitchEndMs = -Infinity;
+        lastCountedAtMs = -Infinity;
+        liveMarkers = [];
+        liveHistoryWindow = [];
+        renderLiveMarkers();
+        detectorHint.textContent = stitchTemplate
+          ? `Đã chuyển sang đếm theo mẫu (~${stitchTemplate.freqHz.toFixed(2)} lần/s)`
+          : `Đang đếm tự động · Ngưỡng ${thresholdPct}% · Nghỉ ${cooldownSec.toFixed(2)}s`;
+        detectorHint.className = 'text-xs text-emerald-300 mt-1';
+
+        try {
+          const preferredConstraint = micSelect.value
+            ? { deviceId: { ideal: micSelect.value }, echoCancellation: true, noiseSuppression: false, autoGainControl: true }
+            : { echoCancellation: true, noiseSuppression: false, autoGainControl: true };
+
+          try {
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: preferredConstraint });
+          } catch (_) {
+            // Dự phòng dùng audio: true nếu thiết bị không hỗ trợ tùy chọn nâng cao
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+
+          await scanMicrophones(false);
+
+          const mime = pickMimeType();
+          extName = extFromMime(mime);
+          chunks = [];
+
+          try {
+            recorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+          } catch (_) {
+            recorder = new MediaRecorder(micStream);
+          }
+
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+              chunks.push(ev.data);
+            }
+          };
+
+          recorder.onstop = () => {
+            const finalMime = recorder.mimeType || mime || 'audio/webm';
+            const blob = new Blob(chunks, { type: finalMime });
+            const url = URL.createObjectURL(blob);
+            const finalDurationMs = elapsedMs;
+            const finalStitch = stitchCount;
+            const finalMarkers = liveMarkers.slice();
+
+            if (blob.size > 0) {
+              recSeq += 1;
+              recordings.unshift({
+                id: `rec-${Date.now()}-${recSeq}`,
+                name: `Bản ghi #${recSeq}`,
+                url,
+                ext: extFromMime(finalMime),
+                durationMs: finalDurationMs,
+                stitchCount: finalStitch,
+                markers: finalMarkers,
+                createdAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              });
+              renderRecordings();
+            }
+
+            if (micStream) {
+              micStream.getTracks().forEach((t) => {
+                try { t.stop(); } catch (_) {}
+              });
+              micStream = null;
+            }
+            stopAnalyser();
+            stopTimer();
+            state = 'idle';
+            updateButtons();
+            resizeCanvas();
+          };
+
+          recorder.start(200);
+          state = 'recording';
+          updateButtons();
+          setupAnalyser(micStream);
+          startTimer();
+          drawLiveWave();
+        } catch (err) {
+          if (micStream) {
+            micStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+            micStream = null;
+          }
+          stopAnalyser();
+          state = 'idle';
+          updateButtons();
+          showNotice(
+            'Không thể truy cập micro',
+            err && err.name === 'NotAllowedError'
+              ? 'Bạn đã từ chối quyền Micro. Hãy cấp quyền Micro trên trình duyệt và thử lại.'
+              : 'Kiểm tra kết nối micro hoặc mở trang ở tab trình duyệt riêng.'
+          );
+        }
+      }
+
+      function pauseOrResumeRecording() {
+        if (!recorder) return;
+        if (state === 'recording' && recorder.state === 'recording') {
+          try {
+            recorder.pause();
+            pauseAtPerf = performance.now();
+            state = 'paused';
+            activePeakEvent = null;
+            updateButtons();
+          } catch (_) {}
+        } else if (state === 'paused' && recorder.state === 'paused') {
+          try {
+            recorder.resume();
+            if (pauseAtPerf > 0) {
+              pausedTotalMs += performance.now() - pauseAtPerf;
+              pauseAtPerf = 0;
+            }
+            state = 'recording';
+            updateButtons();
+            drawLiveWave();
+          } catch (_) {}
+        }
+      }
+
+      function stopRecording() {
+        if (!recorder || state === 'idle') return;
+        if (activePeakEvent) {
+          stitchCount += 1;
+          liveMarkers.push({
+            index: stitchCount,
+            startMs: activePeakEvent.startMs,
+            endMs: elapsedMs,
+            peak: activePeakEvent.peak,
+            manual: false
+          });
+          activePeakEvent = null;
+          renderLiveMarkers();
+        }
+        try {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          }
+        } catch (_) {
+          state = 'idle';
+          updateButtons();
+        }
+      }
+
+      btnRecord.addEventListener('click', startRecording);
+      btnPause.addEventListener('click', pauseOrResumeRecording);
+      btnStop.addEventListener('click', stopRecording);
+
+      // --- Đo ồn nền 3 giây ---
+      async function calibrateNoise() {
+        if (state !== 'idle') return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showNotice('Không hỗ trợ đo ồn nền', 'Trình duyệt không hỗ trợ truy cập micro.');
+          return;
+        }
+
+        btnCalibrate.disabled = true;
+        btnRecord.disabled = true;
+        noiseInfoText.textContent = 'Đang đo ồn nền (3s)...';
+
+        let tempStream = null;
+        let tempCtx = null;
+        try {
+          const audioConstraint = micSelect.value ? { deviceId: { exact: micSelect.value } } : true;
+          tempStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          tempCtx = new Ctx();
+          const src = tempCtx.createMediaStreamSource(tempStream);
+          const an = tempCtx.createAnalyser();
+          an.fftSize = 256;
+          src.connect(an);
+
+          const buf = new Uint8Array(an.fftSize);
+          const samples = [];
+          const t0 = performance.now();
+
+          while (performance.now() - t0 < 3000) {
+            an.getByteTimeDomainData(buf);
+            let sq = 0;
+            for (let i = 0; i < buf.length; i++) {
+              const n = (buf[i] - 128) / 128;
+              sq += n * n;
+            }
+            const pct = Math.min(100, Math.round((Math.sqrt(sq / buf.length) / 0.35) * 100));
+            samples.push(pct);
+            await new Promise((r) => setTimeout(r, 80));
+          }
+
+          const avg = samples.length > 0 ? Math.round(samples.reduce((a, b) => a + b, 0) / samples.length) : 0;
+          const suggested = Math.max(10, Math.min(90, avg + 18));
+          thresholdPct = suggested;
+          thresholdRange.value = String(suggested);
+          thresholdLabel.textContent = `${suggested}%`;
+          noiseInfoText.textContent = `Ồn nền ~${avg}% → Ngưỡng ${suggested}%`;
+          drawIdleWave();
+        } catch (_) {
+          noiseInfoText.textContent = 'Ồn nền: lỗi đo';
+          showNotice('Không thể đo ồn nền', 'Vui lòng cấp quyền Micro để đo tiếng ồn nền.');
+        } finally {
+          if (tempStream) {
+            tempStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+          }
+          if (tempCtx && typeof tempCtx.close === 'function') {
+            try { await tempCtx.close(); } catch (_) {}
+          }
+          if (state === 'idle') {
+            btnCalibrate.disabled = false;
+            btnRecord.disabled = false;
+          }
+        }
+      }
+
+      btnCalibrate.addEventListener('click', calibrateNoise);
+
+      // --- Danh sách bản ghi trong phiên ---
+      function stopPlayingCurrent() {
+        if (activeAudio) {
+          try {
+            activeAudio.pause();
+            activeAudio.currentTime = 0;
+          } catch (_) {}
+          activeAudio = null;
+        }
+        if (activePlayBtn) {
+          activePlayBtn.textContent = 'Phát';
+          activePlayBtn = null;
+        }
+      }
+
+      function renderRecordings() {
+        recCountBadge.textContent = String(recordings.length);
+        if (recordings.length === 0) {
+          emptyRecBox.classList.remove('hidden');
+          btnClearAll.classList.add('hidden');
+          recList.innerHTML = '';
+          return;
+        }
+
+        emptyRecBox.classList.add('hidden');
+        btnClearAll.classList.remove('hidden');
+
+        recList.innerHTML = recordings
+          .map((rec) => {
+            const markersHtml =
+              rec.markers && rec.markers.length > 0
+                ? rec.markers
+                    .map(
+                      (m) =>
+                        `<button type="button" data-seek="${(m.startMs / 1000).toFixed(2)}" data-rec="${rec.id}" class="seek-btn px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/25 text-[11px] font-mono cursor-pointer">#${m.index} · ${fmtMs(m.startMs)}</button>`
+                    )
+                    .join('')
+                : '<span class="text-xs text-slate-500">Không có mốc tự động</span>';
+
+            return `
+              <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3" data-id="${rec.id}">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p class="font-semibold text-white">${escapeHtml(rec.name)} <span class="text-xs font-normal text-slate-400">(${rec.createdAt})</span></p>
+                    <p class="text-xs font-mono text-slate-400 mt-0.5">Thời lượng ${fmtMs(rec.durationMs)} · <strong class="text-emerald-300">${rec.stitchCount} lần may</strong></p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" class="play-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 cursor-pointer">Phát</button>
+                    <a href="${rec.url}" download="${escapeHtml(rec.name)}.${rec.ext}" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/30">Tải về</a>
+                    <button type="button" class="del-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 cursor-pointer">Xóa</button>
+                  </div>
+                </div>
+                <audio src="${rec.url}" controls preload="metadata" class="w-full h-10 rounded-xl rec-audio"></audio>
+                <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+                  <span class="text-xs text-slate-400 mr-1">Mốc:</span>
+                  ${markersHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      recList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-id]');
+        if (!card) return;
+        const id = card.getAttribute('data-id');
+        const rec = recordings.find((r) => r.id === id);
+        const audioEl = card.querySelector('.rec-audio');
+        if (!rec || !audioEl) return;
+
+        if (e.target.closest('.play-btn')) {
+          const btn = e.target.closest('.play-btn');
+          if (activeAudio === audioEl && !audioEl.paused) {
+            audioEl.pause();
+            btn.textContent = 'Phát';
+            activePlayBtn = null;
+          } else {
+            stopPlayingCurrent();
+            activeAudio = audioEl;
+            activePlayBtn = btn;
+            btn.textContent = 'Dừng';
+            audioEl.onended = () => {
+              btn.textContent = 'Phát';
+              activeAudio = null;
+              activePlayBtn = null;
+            };
+            audioEl.play().catch(() => {});
+          }
+          return;
+        }
+
+        if (e.target.closest('.seek-btn')) {
+          const seekBtn = e.target.closest('.seek-btn');
+          const sec = Number(seekBtn.getAttribute('data-seek')) || 0;
+          const playBtn = card.querySelector('.play-btn');
+          if (activeAudio && activeAudio !== audioEl) {
+            stopPlayingCurrent();
+          }
+          activeAudio = audioEl;
+          activePlayBtn = playBtn;
+          audioEl.currentTime = sec;
+          if (playBtn) playBtn.textContent = 'Dừng';
+          audioEl.onended = () => {
+            if (playBtn) playBtn.textContent = 'Phát';
+            activeAudio = null;
+            activePlayBtn = null;
+          };
+          audioEl.play().catch(() => {});
+          return;
+        }
+
+        if (e.target.closest('.del-btn')) {
+          if (activeAudio === audioEl) stopPlayingCurrent();
+          try { URL.revokeObjectURL(rec.url); } catch (_) {}
+          recordings = recordings.filter((r) => r.id !== id);
+          renderRecordings();
+        }
+      });
+
+      btnClearAll.addEventListener('click', () => {
+        stopPlayingCurrent();
+        recordings.forEach((r) => {
+          try { URL.revokeObjectURL(r.url); } catch (_) {}
+        });
+        recordings = [];
+        renderRecordings();
+      });
+
+      // --- Khởi chạy ---
+      resizeCanvas();
+      updateButtons();
+      renderLiveMarkers();
+      renderRecordings();
+      scanMicrophones(false);
+    })();
+  </script>
+</body>
+</html>
